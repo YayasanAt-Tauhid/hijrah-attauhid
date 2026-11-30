@@ -6,12 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { CheckCircle2 } from "lucide-react";
 
-type Status = "memeriksa" | "sukses" | "gagal";
+type Status = "memeriksa" | "pilih" | "sukses" | "gagal";
 
 // Akun staff selalu dibuat admin lebih dulu lewat Manajemen Pengguna, lengkap
 // dengan role. Akun yang baru muncul lewat sign-in Google (tidak ada akun staff
 // dengan email yang sama) dibuat oleh trigger handle_new_user dengan role NULL,
 // jadi cukup diperiksa lewat role: tanpa role berarti belum didaftarkan.
+// Akun tanpa role tidak langsung dikeluarkan: orang tua sering masuk lewat
+// /login (pernah tersebar di flyer), jadi mereka diberi pilihan untuk lanjut
+// ke verifikasi data anak di Portal. Role 'ortu' tetap baru diberikan setelah
+// data anak cocok (portalOrtuCompleteGoogleSignup), bukan di sini.
 // Jangan memakai umur akun (created_at) sebagai penanda: akun yang baru dibuat
 // admin juga berumur beberapa menit, dan staff itu tidak boleh ikut ditolak.
 
@@ -31,18 +35,12 @@ export default function OAuthCallback() {
 
     (async () => {
       if (role === "ortu") {
-        await signOut();
-        setStatus("gagal");
-        setError("Akun Google ini adalah akun orang tua. Gunakan Portal Orang Tua untuk masuk.");
+        navigate("/portal", { replace: true });
         return;
       }
 
       if (!role) {
-        await signOut();
-        setStatus("gagal");
-        setError(
-          "Akun Google ini belum terdaftar sebagai staff. Hubungi admin sekolah untuk didaftarkan lebih dulu."
-        );
+        setStatus("pilih");
         return;
       }
 
@@ -53,6 +51,21 @@ export default function OAuthCallback() {
       setError("Gagal memeriksa akun. Silakan coba lagi.");
     });
   }, [user, role, isLoading, authError, navigate, signOut]);
+
+  const pilihOrangTua = () => {
+    navigate("/portal/oauth-callback", { replace: true });
+  };
+
+  const pilihPegawai = async () => {
+    try {
+      await signOut();
+    } finally {
+      setStatus("gagal");
+      setError(
+        "Akun Google ini belum terdaftar sebagai staff. Hubungi admin sekolah untuk didaftarkan lebih dulu."
+      );
+    }
+  };
 
   if (authError && !isLoading) {
     return <AuthRecovery message={authError} onRetry={() => void retryAuth()} />;
@@ -70,6 +83,26 @@ export default function OAuthCallback() {
               <div className="flex flex-col items-center gap-3 py-6 text-sm text-muted-foreground">
                 <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                 Memeriksa akun Anda...
+              </div>
+            )}
+
+            {status === "pilih" && (
+              <div className="space-y-3">
+                <p className="text-center text-sm text-muted-foreground">
+                  Akun Google ini belum terdaftar. Anda masuk sebagai siapa?
+                </p>
+                <Button
+                  className="h-auto w-full whitespace-normal bg-emerald-600 py-3 text-white hover:bg-emerald-700"
+                  onClick={pilihOrangTua}
+                >
+                  Saya orang tua / wali santri
+                </Button>
+                <p className="text-center text-xs text-muted-foreground">
+                  Anda akan diminta mengisi data anak untuk verifikasi.
+                </p>
+                <Button variant="outline" className="w-full" onClick={() => void pilihPegawai()}>
+                  Saya pegawai / guru
+                </Button>
               </div>
             )}
 

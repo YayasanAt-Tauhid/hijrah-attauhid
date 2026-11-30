@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OAuthCallback from "./OAuthCallback";
 
@@ -48,24 +48,45 @@ describe("callback login Google untuk staff", () => {
     expect(mocks.signOut).not.toHaveBeenCalled();
   });
 
-  it("menolak akun Google tanpa role (belum didaftarkan admin)", async () => {
+  it("akun Google baru diberi pilihan, tanpa langsung dikeluarkan", async () => {
     mocks.state = {
-      user: { id: "asing", created_at: menitLalu(0) }, role: null, isLoading: false, authError: null,
+      user: { id: "baru", created_at: menitLalu(0) }, role: null, isLoading: false, authError: null,
     };
     render(<OAuthCallback />);
+    expect(await screen.findByRole("button", { name: /Saya orang tua \/ wali santri/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Saya pegawai/i })).toBeTruthy();
+    expect(mocks.signOut).not.toHaveBeenCalled();
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
+  it("akun Google baru yang memilih orang tua diteruskan ke verifikasi anak tanpa logout", async () => {
+    mocks.state = {
+      user: { id: "baru", created_at: menitLalu(0) }, role: null, isLoading: false, authError: null,
+    };
+    render(<OAuthCallback />);
+    fireEvent.click(await screen.findByRole("button", { name: /Saya orang tua \/ wali santri/i }));
+    expect(mocks.navigate).toHaveBeenCalledWith("/portal/oauth-callback", { replace: true });
+    expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+
+  it("akun Google baru yang memilih pegawai dikeluarkan dengan pesan hubungi admin", async () => {
+    mocks.state = {
+      user: { id: "baru", created_at: menitLalu(0) }, role: null, isLoading: false, authError: null,
+    };
+    render(<OAuthCallback />);
+    fireEvent.click(await screen.findByRole("button", { name: /Saya pegawai/i }));
     expect(await screen.findByText(/belum terdaftar sebagai staff/i)).toBeTruthy();
     expect(mocks.signOut).toHaveBeenCalled();
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
 
-  it("menolak akun orang tua dan mengarahkan ke Portal Orang Tua", async () => {
+  it("akun orang tua yang login Google di /login langsung diarahkan ke Portal", async () => {
     mocks.state = {
       user: { id: "ortu", created_at: menitLalu(60 * 24) }, role: "ortu", isLoading: false, authError: null,
     };
     render(<OAuthCallback />);
-    expect(await screen.findByText(/akun orang tua/i)).toBeTruthy();
-    expect(mocks.signOut).toHaveBeenCalled();
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith("/portal", { replace: true }));
+    expect(mocks.signOut).not.toHaveBeenCalled();
   });
 
   it("menampilkan kegagalan jika tidak ada sesi Google", async () => {

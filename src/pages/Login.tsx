@@ -72,6 +72,23 @@ export default function Login() {
           </p>
         </div>
 
+        <Button
+          asChild
+          className="mb-4 h-auto w-full justify-start gap-3 whitespace-normal bg-emerald-600 px-4 py-3 text-left text-white shadow-md hover:bg-emerald-700"
+        >
+          <Link to="/portal/login">
+            <UsersRound className="h-6 w-6 shrink-0" />
+            <span className="min-w-0">
+              <span className="block text-base font-semibold">
+                Orang tua / wali santri? Masuk di sini
+              </span>
+              <span className="block text-xs font-normal text-emerald-50">
+                Portal Orang Tua untuk tagihan dan pembayaran
+              </span>
+            </span>
+          </Link>
+        </Button>
+
         <Card className="shadow-lg">
           <CardHeader className="pb-4 text-center">
             <h2 className="text-lg font-semibold text-foreground">Login Pegawai / Guru / Admin</h2>
@@ -80,27 +97,16 @@ export default function Login() {
             </p>
           </CardHeader>
           <CardContent>
-            <div className="mb-5 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
-              <div className="flex items-start gap-2">
-                <UsersRound className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-300" />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-emerald-800 dark:text-emerald-200">
-                    Orang Tua / Wali Siswa?
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-emerald-700/90 dark:text-emerald-300/90">
-                    Jangan masuk melalui halaman pegawai. Gunakan Portal Orang Tua untuk
-                    mendaftar atau masuk ke akun Anda.
-                  </p>
-                  <Button asChild variant="link" className="mt-1 h-auto p-0 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                    <Link to="/portal/login">Masuk Portal Orang Tua →</Link>
-                  </Button>
-                </div>
-              </div>
-            </div>
-
             {error && (
               <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
                 {error}
+                <p className="mt-2 text-xs">
+                  Orang tua/wali santri yang belum punya akun atau lupa password, silakan{" "}
+                  <Link to="/portal/login" className="font-semibold underline">
+                    masuk lewat Portal Orang Tua
+                  </Link>
+                  .
+                </p>
               </div>
             )}
             <Form {...form}>

@@ -30,7 +30,7 @@ describe("Login", () => {
     renderLogin();
     expect(screen.getByText("Hijrah At-Tauhid")).toBeInTheDocument();
     expect(screen.getByText("Login Pegawai / Guru / Admin")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Masuk Portal Orang Tua/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Orang tua \/ wali santri\? Masuk di sini/i })).toHaveAttribute(
       "href",
       "/portal/login",
     );
@@ -80,6 +80,23 @@ describe("Login", () => {
     await waitFor(() => {
       expect(screen.getByText("Email atau password salah")).toBeInTheDocument();
     });
+  });
+
+  it("menampilkan tombol Portal Orang Tua yang mencolok sebelum formulir pegawai", () => {
+    renderLogin();
+    const link = screen.getByRole("link", { name: /Orang tua \/ wali santri\? Masuk di sini/i });
+    expect(link).toHaveAttribute("href", "/portal/login");
+    const heading = screen.getByText("Login Pegawai / Guru / Admin");
+    expect(link.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("memberi petunjuk Portal Orang Tua saat email/password salah", async () => {
+    mockSignIn.mockResolvedValue({ error: "Email atau password salah" });
+    renderLogin();
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ortu@gmail.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "salahsalah" } });
+    fireEvent.click(screen.getByRole("button", { name: "Masuk" }));
+    expect(await screen.findByText(/Orang tua\/wali santri yang belum punya akun/i)).toBeInTheDocument();
   });
 
   it("toggles password visibility", () => {

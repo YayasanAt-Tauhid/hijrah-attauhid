@@ -68,7 +68,7 @@ describe("auth role initialization contract", () => {
 
   it("clearly routes parents away from the staff login page", () => {
     expect(loginPage).toContain("Login Pegawai / Guru / Admin");
-    expect(loginPage).toContain("Orang Tua / Wali Siswa?");
+    expect(loginPage).toContain("Orang tua / wali santri? Masuk di sini");
     expect(loginPage).toContain('to="/portal/login"');
     expect(loginPage).toContain("Google hanya untuk akun pegawai yang sudah didaftarkan admin");
   });
