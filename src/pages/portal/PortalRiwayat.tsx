@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { syncMidtransPaymentStatus, resumePendingMidtransPayment, cancelPendingMidtransPayment } from "@/server/payment";
 import { useMidtrans } from "@/hooks/useMidtrans";
@@ -21,11 +20,11 @@ import { Ban, CheckCircle2, Clock, Copy, Download, History, Loader2, CreditCard,
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { PrintKuitansiGabungan } from "@/components/shared/PrintKuitansiGabungan";
-import { canDownloadReceipt, downloadReceiptPdf, type PortalReceipt } from "@/lib/receiptDownload";
-import { portalReceiptIdentity } from "@/lib/portalReceiptData";
-import { historyBillBalance, isPendingHistoryOutdated, type HistoryBillBalance } from "@/lib/paymentHistory";
+import { canDownloadReceipt, downloadReceiptPdf } from "@/lib/receiptDownload";
+import { isPendingHistoryOutdated } from "@/lib/paymentHistory";
+import type { RiwayatPortalItem } from "@/lib/portalRiwayatData";
+import { getPortalRiwayat } from "@/server/portalRiwayat";
 import { PortalHero } from "@/components/portal/PortalHero";
-import { labelMetode } from "@/lib/portalRiwayatLabel";
 import { cn } from "@/lib/utils";
 
 const formatRupiah = (n: number) =>
@@ -43,20 +42,7 @@ const statusConfig: Record<string, { label: string; icon: LucideIcon; tint: stri
   expired: { label: "Kedaluwarsa", icon: Ban, tint: "bg-slate-200 text-slate-800" },
 };
 
-interface RiwayatItem {
-  key: string;
-  order_id: string | null; // hanya ada untuk transaksi online
-  tanggal: string | null;
-  payment_type: string | null;
-  status: string;
-  total_amount: number;
-  biaya_admin: number;
-  expired_at?: string | null;
-  gateway_closed_at?: string | null;
-  has_snap_token?: boolean;
-  receipt: PortalReceipt;
-  items: { id: string; nama_item: string; jumlah: number; balance?: HistoryBillBalance | null }[];
-}
+type RiwayatItem = RiwayatPortalItem;
 
 export default function PortalRiwayat() {
   const { user } = useAuth();
@@ -70,123 +56,13 @@ export default function PortalRiwayat() {
   const syncedOrderRef = useRef<string | null>(null);
   const [downloadTarget, setDownloadTarget] = useState<RiwayatItem | null>(null);
 
-  const { data: anakIds = [] } = useQuery({
-    queryKey: ["portal-anak-ids", user?.id],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("ortu_siswa")
-        .select("siswa_id")
-        .eq("user_id", user!.id);
-      return (data || []).map((d: any) => d.siswa_id);
-    },
-    enabled: !!user,
-  });
+  const [tampilkanGagal, setTampilkanGagal] = useState(false);
 
+  // Riwayat disusun di server dari kuitansi resmi (lihat src/server/portalRiwayat.ts):
+  // satu kartu = satu kuitansi kasir/online atau satu transaksi online yang belum lunas.
   const { data: transaksi = [], isLoading, isError } = useQuery({
-    queryKey: ["portal-riwayat", user?.id, anakIds],
-    queryFn: async (): Promise<RiwayatItem[]> => {
-      const [onlineResult, manualResult] = await Promise.all([
-        supabase
-          .from("transaksi_midtrans")
-          .select("*, transaksi_midtrans_item(*, tagihan:tagihan_id(id, nominal, status, pembayaran!pembayaran_tagihan_id_fkey(jumlah)), siswa:siswa_id(nama, nis, nisn, kelas_siswa(aktif, kelas:kelas_id(nama))), departemen:departemen_id(nama))")
-          .eq("user_id", user!.id)
-          .order("created_at", { ascending: false }),
-        anakIds.length > 0
-          ? supabase
-              .from("pembayaran")
-              .select("id, jumlah, bulan, tanggal_bayar, keterangan, tagihan:tagihan_id(id, label_tampil, nominal, status, pembayaran!pembayaran_tagihan_id_fkey(jumlah)), siswa:siswa_id(nama, nis, nisn, kelas_siswa(aktif, kelas:kelas_id(nama))), departemen:departemen_id(nama), jenis_pembayaran:jenis_id(nama), jurnal:jurnal_id(nomor)")
-              .in("siswa_id", anakIds)
-              .order("tanggal_bayar", { ascending: false })
-          : Promise.resolve({ data: [] }),
-      ]);
-
-      if (onlineResult.error) throw onlineResult.error;
-      if ("error" in manualResult && manualResult.error) throw manualResult.error;
-      const online = onlineResult.data;
-      const manual = manualResult.data;
-
-      // Pembayaran online yang sudah sukses juga tercatat di tabel `pembayaran`
-      // (proses_pembayaran_midtrans_atomik ikut insert ke sana supaya jurnal &
-      // status tagihan konsisten dengan jalur kasir). Tanpa filter ini, satu
-      // transaksi online yang sama muncul DUA KALI di riwayat: sekali dari
-      // transaksi_midtrans (metode aslinya, mis. QRIS), sekali lagi dari
-      // `pembayaran` -- dan yang kedua salah dilabeli "Kasir" karena baris ini
-      // tidak tahu bahwa asalnya online.
-      const pembayaranIdOnline = new Set<string>(
-        (online || []).flatMap((tx: any) =>
-          (tx.transaksi_midtrans_item || [])
-            .map((i: any) => i.pembayaran_id)
-            .filter(Boolean)
-        )
-      );
-
-      const onlineItems: RiwayatItem[] = (online || []).map((tx: any) => {
-        const biayaAdmin = Number(tx.biaya_admin) || 0;
-        const items = (tx.transaksi_midtrans_item || []).map((i: any) => ({
-          id: i.id,
-          nama_item: i.nama_item,
-          jumlah: Number(i.jumlah),
-          balance: historyBillBalance(i.tagihan),
-        }));
-        if (biayaAdmin > 0) {
-          items.push({ id: `${tx.id}-biaya-admin`, nama_item: "Biaya Admin", jumlah: biayaAdmin });
-        }
-        return {
-          key: tx.id,
-          order_id: tx.order_id,
-          tanggal: tx.created_at,
-          payment_type: tx.payment_type,
-          status: tx.status,
-          total_amount: Number(tx.total_amount) + biayaAdmin,
-          biaya_admin: biayaAdmin,
-          expired_at: tx.expired_at,
-          gateway_closed_at: tx.gateway_closed_at,
-          has_snap_token: Boolean(tx.snap_token),
-          items,
-          receipt: {
-            ...portalReceiptIdentity(tx.transaksi_midtrans_item || []),
-            nomorBukti: tx.order_id,
-            tanggalBayar: tx.paid_at || tx.created_at,
-            metode: tx.payment_type || "Online",
-            petugasNama: "Pembayaran Online",
-            keterangan: tx.order_id ? `Order ID: ${tx.order_id}` : undefined,
-            items: items.map((item: { id: string; nama_item: string; jumlah: number }) => ({
-              id: item.id, jenisNama: item.nama_item, jumlah: item.jumlah, bulan: 0,
-            })),
-          },
-        };
-      });
-
-      // Pembayaran yang dicatat manual oleh kasir/keuangan (bayar tunai/transfer
-      // di kantor) -- exclude yang sebenarnya berasal dari pembayaran online
-      // (sudah direpresentasikan oleh onlineItems di atas).
-      const manualItems: RiwayatItem[] = (manual || [])
-        .filter((p: any) => !pembayaranIdOnline.has(p.id))
-        .map((p: any) => ({
-          key: p.id,
-          order_id: null,
-          tanggal: p.tanggal_bayar,
-          payment_type: "Kasir",
-          status: "paid",
-          total_amount: Number(p.jumlah),
-          biaya_admin: 0,
-          items: [{ id: p.id, nama_item: p.tagihan?.label_tampil || p.keterangan || p.jenis_pembayaran?.nama || "Pembayaran", jumlah: Number(p.jumlah), balance: historyBillBalance(p.tagihan) }],
-          receipt: {
-            ...portalReceiptIdentity([p]),
-            nomorBukti: p.jurnal?.nomor || `HT-${format(new Date(p.tanggal_bayar), "yyyyMMdd")}-${p.id.replace(/-/g, "").slice(0, 10).toUpperCase()}`,
-            tanggalBayar: p.tanggal_bayar,
-            metode: "Kasir",
-            keterangan: p.keterangan || undefined,
-            items: [{ id: p.id, jenisNama: p.jenis_pembayaran?.nama || "Pembayaran", jumlah: Number(p.jumlah), bulan: Number(p.bulan || 0) }],
-          },
-        }));
-
-      return [...onlineItems, ...manualItems].sort((a, b) => {
-        const ta = a.tanggal ? new Date(a.tanggal).getTime() : 0;
-        const tb = b.tanggal ? new Date(b.tanggal).getTime() : 0;
-        return tb - ta;
-      });
-    },
+    queryKey: ["portal-riwayat", user?.id],
+    queryFn: () => getPortalRiwayat(),
     enabled: !!user,
   });
 
@@ -292,7 +168,7 @@ export default function PortalRiwayat() {
   const handleExportReady = useCallback(async (element: HTMLElement) => {
     if (!downloadTarget || !canDownloadReceipt(downloadTarget.status)) return;
     try {
-      await downloadReceiptPdf(element, downloadTarget.order_id || downloadTarget.key);
+      await downloadReceiptPdf(element, downloadTarget.nomor || downloadTarget.order_id || downloadTarget.key);
       toast.success("Kwitansi berhasil diunduh");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Kwitansi gagal diunduh. Silakan coba lagi.");
@@ -308,6 +184,14 @@ export default function PortalRiwayat() {
       () => toast.error("Gagal menyalin Order ID")
     );
   };
+
+  // Transaksi yang tidak jadi dibayar (kedaluwarsa, gagal, dibatalkan) disembunyikan
+  // secara bawaan; uangnya tidak pernah masuk. Order yang sedang disorot tetap tampil.
+  const gagal = (tx: RiwayatItem) => tx.status !== "paid" && tx.status !== "pending";
+  const jumlahGagal = transaksi.filter(gagal).length;
+  const tampil = tampilkanGagal
+    ? transaksi
+    : transaksi.filter((tx) => !gagal(tx) || (!!highlightOrder && tx.order_id === highlightOrder));
 
   if (isLoading) {
     return (
@@ -329,19 +213,19 @@ export default function PortalRiwayat() {
         icon={History}
       />
 
-      {transaksi.length === 0 ? (
+      {tampil.length === 0 ? (
         <p className="rounded-[1.125rem] border bg-card py-12 text-center text-sm text-muted-foreground shadow-sm">
           Belum ada riwayat pembayaran
         </p>
       ) : (
         <Accordion type="single" collapsible defaultValue={highlightOrder || undefined} className="space-y-3">
-          {transaksi.map((tx) => {
+          {tampil.map((tx) => {
             const status = statusConfig[tx.status] || statusConfig.pending;
             const StatusIcon = status.icon;
             const items = tx.items;
             const isHighlighted = tx.order_id === highlightOrder;
             const outdated = isPendingHistoryOutdated(tx.status, items);
-            const metode = labelMetode(tx.payment_type) || (tx.order_id ? "" : "Bayar di Kasir");
+            const metode = tx.metode_label;
             const bisaLanjut =
               tx.status === "pending" && !outdated &&
               !!tx.expired_at && new Date(tx.expired_at).getTime() > Date.now();
@@ -370,15 +254,23 @@ export default function PortalRiwayat() {
                         </span>
                       </span>
                       <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
-                        {tx.tanggal && format(new Date(tx.tanggal), "dd MMM yyyy · HH.mm", { locale: idLocale })}
+                        {tx.tanggal && format(new Date(tx.tanggal), tx.tanpa_jam ? "dd MMM yyyy" : "dd MMM yyyy · HH.mm", { locale: idLocale })}
                         {metode && ` · ${metode}`}
                       </span>
-                      <span className="sr-only">{tx.order_id || "Bayar di Kasir"}</span>
+                      <span className="sr-only">{tx.nomor || tx.order_id || ""}</span>
                     </span>
                   </span>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 pb-4">
                   <div className="space-y-3 border-t pt-3">
+                    {tx.nomor && tx.nomor !== tx.order_id && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                        <span>Nomor kuitansi</span>
+                        <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs text-foreground">
+                          {tx.nomor}
+                        </span>
+                      </div>
+                    )}
                     {tx.order_id && (
                       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                         <span>Nomor pesanan</span>
@@ -469,6 +361,15 @@ export default function PortalRiwayat() {
             );
           })}
         </Accordion>
+      )}
+      {jumlahGagal > 0 && (
+        <Button
+          variant="ghost"
+          className="min-h-11 w-full rounded-xl text-sm font-semibold text-muted-foreground"
+          onClick={() => setTampilkanGagal((v) => !v)}
+        >
+          {tampilkanGagal ? "Sembunyikan transaksi gagal" : `Tampilkan transaksi gagal (${jumlahGagal})`}
+        </Button>
       )}
       <AlertDialog open={!!cancelTarget} onOpenChange={(open) => { if (!open && !paymentAction) setCancelTarget(null); }}>
         <AlertDialogContent>

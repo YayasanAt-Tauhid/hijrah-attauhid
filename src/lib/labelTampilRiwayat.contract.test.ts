@@ -37,15 +37,21 @@ describe("label tampil tagihan — riwayat pembayaran kasir", () => {
 });
 
 describe("label tampil tagihan — riwayat pembayaran portal orang tua", () => {
-  it("memuat label dari tagihan pembayaran kasir dan memakainya sebagai nama item di daftar", () => {
-    expect(portalRiwayat).toContain("keterangan, tagihan:tagihan_id(id, label_tampil, nominal");
-    expect(portalRiwayat).toContain(
-      'nama_item: p.tagihan?.label_tampil || p.keterangan || p.jenis_pembayaran?.nama || "Pembayaran"',
-    );
+  // Sejak riwayat portal dibangun dari kuitansi resmi (30 Nov 2026), label
+  // disusun di src/lib/portalRiwayatData.ts; perilakunya diuji di
+  // portalRiwayatData.test.ts. Kontrak di sini hanya menjaga sumbernya.
+  const portalData = read("src/lib/portalRiwayatData.ts");
+  const portalServer = read("src/server/portalRiwayat.ts");
+
+  it("memuat label dari tagihan dan memakainya sebagai nama item di daftar", () => {
+    expect(portalServer).toContain("label_tampil, siswa_id, pembayaran!pembayaran_tagihan_id_fkey(jumlah)");
+    expect(portalData).toContain("label: bill?.label_tampil");
+    expect(portalRiwayat).toContain("getPortalRiwayat");
   });
 
-  it("bukti/kwitansi dari portal tetap memakai nama jenis dan keterangan asli", () => {
-    expect(portalRiwayat).toContain('jenisNama: p.jenis_pembayaran?.nama || "Pembayaran"');
-    expect(portalRiwayat).toContain("keterangan: p.keterangan || undefined,");
+  it("kwitansi portal memakai nama jenis dan tidak menampilkan keterangan jurnal", () => {
+    expect(portalData).toContain("jenisNama: i.payment_type_name");
+    expect(portalData).toContain('jenisNama: p.jenis_nama || "Pembayaran"');
+    expect(portalData).not.toMatch(/keterangan:\s*(p|r|tx|pertama)\./);
   });
 });
