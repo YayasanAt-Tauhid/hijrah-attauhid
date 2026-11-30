@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+/* html2canvas (unduh kwitansi PDF portal) mengukur garis dasar huruf dengan
+   gambar 1x1 ini. Preflight Tailwind (img { display: block }) memindahkannya ke
+   baris baru sehingga teks tergambar terlalu rendah dan tertimpa garis tabel.
+   Hanya gambar pengukur ini yang dikembalikan menjadi inline.
+   Dijaga oleh src/lib/receiptBaseline.contract.test.ts. */
+img[src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"] {
+  display: inline !important;
+}
+
 @layer base {
   :root {
     --background: 51 24% 94%;
