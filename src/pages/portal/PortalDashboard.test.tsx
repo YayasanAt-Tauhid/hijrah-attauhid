@@ -100,17 +100,17 @@ describe("Beranda portal orang tua", () => {
     expect(screen.getByText("Belum ada data anak yang terhubung. Hubungi admin sekolah.")).toBeInTheDocument();
   });
 
-  it("pintasan membuka Riwayat, Presensi, dan Nilai", () => {
+  it("pintasan Riwayat terbuka, Presensi dan Nilai ditandai Coming soon", () => {
     render(<PortalDashboard />);
-    const pintasan = screen.getByRole("region", { name: "Pintasan" });
-    fireEvent.click(within(pintasan).getByRole("button", { name: /Riwayat/ }));
-    fireEvent.click(within(pintasan).getByRole("button", { name: /Presensi/ }));
-    fireEvent.click(within(pintasan).getByRole("button", { name: /Nilai/ }));
-    expect(mocks.navigate.mock.calls.map((c) => c[0])).toEqual([
-      "/portal/pembayaran",
-      "/portal/presensi",
-      "/portal/nilai",
-    ]);
+    const pintasan = within(screen.getByRole("region", { name: "Pintasan" }));
+    fireEvent.click(pintasan.getByRole("button", { name: /Riwayat/ }));
+    for (const label of [/Presensi/, /Nilai/]) {
+      const tombol = pintasan.getByRole("button", { name: label });
+      expect(tombol).toHaveAttribute("aria-disabled", "true");
+      expect(tombol).toHaveTextContent("Coming soon");
+      fireEvent.click(tombol);
+    }
+    expect(mocks.navigate.mock.calls.map((c) => c[0])).toEqual(["/portal/pembayaran"]);
   });
 
   it("kabar terbaru menandai yang belum dibaca dengan teks, bukan hanya warna, dan membuka tautannya", () => {

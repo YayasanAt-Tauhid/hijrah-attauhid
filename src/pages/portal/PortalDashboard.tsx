@@ -20,10 +20,18 @@ import { cn } from "@/lib/utils";
 
 const kartu = "rounded-[1.125rem] border bg-card shadow-sm";
 
-const PINTASAN = [
+const PINTASAN: {
+  label: string;
+  sub: string;
+  href: string;
+  icon: typeof CreditCard;
+  tint: string;
+  /** Fitur belum siap: tampil "Coming soon" dan tidak bisa dibuka. */
+  segera?: boolean;
+}[] = [
   { label: "Riwayat", sub: "Pembayaran", href: "/portal/pembayaran", icon: CreditCard, tint: "bg-blue-100 text-blue-700" },
-  { label: "Presensi", sub: "Kehadiran", href: "/portal/presensi", icon: CalendarCheck, tint: "bg-amber-100 text-amber-700" },
-  { label: "Nilai", sub: "Per semester", href: "/portal/nilai", icon: GraduationCap, tint: "bg-teal-100 text-teal-700" },
+  { label: "Presensi", sub: "Kehadiran", href: "/portal/presensi", icon: CalendarCheck, tint: "bg-amber-100 text-amber-700", segera: true },
+  { label: "Nilai", sub: "Per semester", href: "/portal/nilai", icon: GraduationCap, tint: "bg-teal-100 text-teal-700", segera: true },
 ];
 
 // Warna avatar bergantian agar anak mudah dibedakan.
@@ -220,15 +228,27 @@ export default function PortalDashboard() {
             <button
               key={item.href}
               type="button"
-              onClick={() => navigate(item.href)}
-              className={cn(kartu, "flex flex-col items-start gap-2.5 p-3.5 text-left transition-shadow hover:shadow-md")}
+              aria-disabled={item.segera || undefined}
+              onClick={item.segera ? undefined : () => navigate(item.href)}
+              className={cn(
+                kartu,
+                "relative flex flex-col items-start gap-2.5 p-3.5 text-left transition-shadow",
+                item.segera ? "cursor-not-allowed opacity-70" : "hover:shadow-md",
+              )}
             >
+              {item.segera && (
+                <span className="absolute right-2 top-2 rounded-full bg-amber-100 px-1.5 py-px text-[10px] font-bold leading-tight text-amber-900">
+                  Coming soon
+                </span>
+              )}
               <span aria-hidden="true" className={cn("grid h-10 w-10 place-items-center rounded-xl", item.tint)}>
                 <item.icon className="h-[22px] w-[22px]" />
               </span>
               <span>
                 <span className="block text-sm font-bold leading-tight">{item.label}</span>
-                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{item.sub}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+                  {item.segera ? "Segera hadir" : item.sub}
+                </span>
               </span>
             </button>
           ))}

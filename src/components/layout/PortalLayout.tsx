@@ -17,12 +17,20 @@ import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 
-const navItems = [
+type NavItem = {
+  label: string;
+  href: string;
+  icon: typeof Home;
+  /** Fitur belum siap: tampil "Coming soon" dan tidak bisa dibuka. */
+  segera?: boolean;
+};
+
+const navItems: NavItem[] = [
   { label: "Beranda", href: "/portal", icon: Home },
   { label: "Biaya", href: "/portal/tagihan", icon: Wallet },
   { label: "Riwayat", href: "/portal/pembayaran", icon: History },
-  { label: "Presensi", href: "/portal/presensi", icon: CalendarDays },
-  { label: "Nilai", href: "/portal/nilai", icon: GraduationCap },
+  { label: "Presensi", href: "/portal/presensi", icon: CalendarDays, segera: true },
+  { label: "Nilai", href: "/portal/nilai", icon: GraduationCap, segera: true },
   { label: "Profil", href: "/portal/profil", icon: User },
 ];
 
@@ -112,22 +120,31 @@ export default function PortalLayout() {
           {/* Center Nav (layar lebar) */}
           <nav aria-label="Menu utama" className="hidden items-center gap-1 xl:flex">
             {navItems.map((item) => {
-              const aktif = isActive(item.href);
+              const aktif = !item.segera && isActive(item.href);
               return (
                 <button
                   key={item.href}
                   type="button"
                   aria-current={aktif ? "page" : undefined}
-                  onClick={() => navigate(item.href)}
+                  aria-disabled={item.segera || undefined}
+                  title={item.segera ? "Coming soon" : undefined}
+                  onClick={item.segera ? undefined : () => navigate(item.href)}
                   className={cn(
                     "flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm transition-colors",
-                    aktif
-                      ? "bg-white font-bold text-emerald-800"
-                      : "font-semibold text-[#bfe3d1] hover:bg-white/10 hover:text-white",
+                    item.segera
+                      ? "cursor-not-allowed font-semibold text-[#bfe3d1]/60"
+                      : aktif
+                        ? "bg-white font-bold text-emerald-800"
+                        : "font-semibold text-[#bfe3d1] hover:bg-white/10 hover:text-white",
                   )}
                 >
                   <item.icon className="h-4 w-4" />
                   {item.label}
+                  {item.segera && (
+                    <span className="rounded-full bg-amber-300 px-1.5 py-px text-[10px] font-bold leading-tight text-amber-950">
+                      Coming soon
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -233,20 +250,29 @@ export default function PortalLayout() {
           className="mx-auto grid max-w-7xl grid-cols-6 gap-0.5 px-2 pb-2.5 xl:hidden"
         >
           {navItems.map((item) => {
-            const aktif = isActive(item.href);
+            const aktif = !item.segera && isActive(item.href);
             return (
               <button
                 key={item.href}
                 type="button"
                 aria-current={aktif ? "page" : undefined}
-                onClick={() => navigate(item.href)}
+                aria-disabled={item.segera || undefined}
+                title={item.segera ? "Coming soon" : undefined}
+                onClick={item.segera ? undefined : () => navigate(item.href)}
                 className={cn(
-                  "flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[14px] px-0.5 py-1 text-[11px] transition-colors",
-                  aktif
-                    ? "bg-white font-bold text-emerald-800"
-                    : "font-semibold text-[#bfe3d1] hover:bg-white/10 hover:text-white",
+                  "relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[14px] px-0.5 py-1 text-[11px] transition-colors",
+                  item.segera
+                    ? "cursor-not-allowed font-semibold text-[#bfe3d1]/60"
+                    : aktif
+                      ? "bg-white font-bold text-emerald-800"
+                      : "font-semibold text-[#bfe3d1] hover:bg-white/10 hover:text-white",
                 )}
               >
+                {item.segera && (
+                  <span className="absolute -top-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-amber-300 px-1 text-[8px] font-bold leading-[13px] text-amber-950">
+                    Coming soon
+                  </span>
+                )}
                 <item.icon className="h-5 w-5" />
                 {item.label}
               </button>

@@ -38,7 +38,7 @@ describe("Portal orang tua — header dan menu", () => {
   it("menu memakai Biaya sebagai pengganti Tagihan", () => {
     render(<PortalLayout />);
     const nav = within(menuPonsel());
-    for (const label of ["Beranda", "Biaya", "Riwayat", "Presensi", "Nilai", "Profil"]) {
+    for (const label of ["Beranda", "Biaya", "Riwayat", /Presensi/, /Nilai/, "Profil"]) {
       expect(nav.getByRole("button", { name: label })).toBeInTheDocument();
     }
     expect(nav.queryByRole("button", { name: "Tagihan" })).not.toBeInTheDocument();
@@ -51,13 +51,27 @@ describe("Portal orang tua — header dan menu", () => {
   });
 
   it("menandai halaman aktif dengan aria-current pada kedua menu", () => {
-    mocks.pathname = "/portal/presensi";
+    mocks.pathname = "/portal/pembayaran";
     render(<PortalLayout />);
     const desktop = within(screen.getByRole("navigation", { name: "Menu utama" }));
     for (const nav of [within(menuPonsel()), desktop]) {
-      expect(nav.getByRole("button", { name: "Presensi" })).toHaveAttribute("aria-current", "page");
+      expect(nav.getByRole("button", { name: "Riwayat" })).toHaveAttribute("aria-current", "page");
       expect(nav.getByRole("button", { name: "Beranda" })).not.toHaveAttribute("aria-current");
     }
+  });
+
+  it("Presensi dan Nilai ditandai Coming soon dan tidak membuka halaman", () => {
+    render(<PortalLayout />);
+    const desktop = within(screen.getByRole("navigation", { name: "Menu utama" }));
+    for (const nav of [within(menuPonsel()), desktop]) {
+      for (const label of [/Presensi/, /Nilai/]) {
+        const tombol = nav.getByRole("button", { name: label });
+        expect(tombol).toHaveAttribute("aria-disabled", "true");
+        expect(tombol).toHaveTextContent("Coming soon");
+        fireEvent.click(tombol);
+      }
+    }
+    expect(mocks.navigate).not.toHaveBeenCalled();
   });
 
   it("Beranda hanya aktif pada alamat /portal persis", () => {
