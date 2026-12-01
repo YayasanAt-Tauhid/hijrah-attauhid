@@ -12,6 +12,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import NotFound from "@/pages/NotFound";
+import { LEGACY_POLYFILL_SCRIPT } from "@/lib/legacyPolyfills";
 import "@/index.css";
 
 const queryClient = new QueryClient();
@@ -43,6 +44,9 @@ export const Route = createRootRoute({
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
       { rel: "stylesheet", href: "/fonts/plus-jakarta-sans.css" },
     ],
+    // Polyfill browser lama (Chrome/WebView < 93) harus jalan sebelum bundle
+    // aplikasi; lihat src/lib/legacyPolyfills.ts.
+    scripts: [{ children: LEGACY_POLYFILL_SCRIPT }],
   }),
   notFoundComponent: () => <NotFound />,
   shellComponent: RootDocument,
