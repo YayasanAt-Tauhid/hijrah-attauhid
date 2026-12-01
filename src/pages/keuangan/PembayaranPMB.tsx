@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DataTable, DataTableColumn } from "@/components/shared/DataTable";
 import { PrintKuitansi } from "@/components/shared/PrintKuitansi";
 import { ReceiptOrientationSelect, type ReceiptPrintOrientation } from "@/components/shared/ReceiptOrientationSelect";
+import { DialogGratisPendaftaranPtk } from "@/components/keuangan/DialogGratisPendaftaranPtk";
 import { supabase } from "@/integrations/supabase/client";
 import { useLembaga, useJenisPembayaran, usePembayaranBySiswa, formatRupiah } from "@/hooks/useKeuangan";
 import { cariSiswaPembayaran, prosesPembayaran } from "@/server/pembayaran";
@@ -40,6 +41,7 @@ function PembayaranPMBContent() {
   const [tanggalBayar, setTanggalBayar] = useState(format(new Date(), "yyyy-MM-dd"));
   const [keterangan, setKeterangan] = useState("");
   const [showKuitansi, setShowKuitansi] = useState(false);
+  const [showGratisPtk, setShowGratisPtk] = useState(false);
   const [kuitansiOrientation, setKuitansiOrientation] = useState<ReceiptPrintOrientation>("landscape");
   const [lastPayment, setLastPayment] = useState<{
     id: string;
@@ -120,6 +122,8 @@ function PembayaranPMBContent() {
     },
   });
   const gratisPromo = spmbReadiness?.gratis_pendaftaran === true;
+  // Anak PTK dapat digratiskan selama belum ada pembayaran pendaftaran.
+  const bisaGratisPtk = !!selectedSiswa && !!spmbReadiness && !gratisPromo && Number(spmbReadiness.dibayar || 0) === 0;
 
   const {
     data: paymentBookYear,
@@ -342,11 +346,19 @@ function PembayaranPMBContent() {
               <CardContent className="space-y-4">
                 {gratisPromo && (
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-                    <p className="font-semibold">Gratis biaya pendaftaran — Promo SPMB Gelombang Pertama</p>
+                    <p className="font-semibold">Gratis biaya pendaftaran (Promo Gelombang Pertama / Anak PTK)</p>
                     <p className="mt-1">
                       Tarif bruto {formatRupiah(Number(spmbReadiness?.nominal || 0))} dipotong 100%, sehingga total yang harus dibayar Rp0.
                       Potongan dicatat otomatis ke pembukuan; tidak perlu membuat transaksi pembayaran.
                     </p>
+                  </div>
+                )}
+                {bisaGratisPtk && (
+                  <div className="rounded-lg border border-dashed p-3 text-sm">
+                    <p className="text-muted-foreground">Calon murid anak pegawai/PTK? Biaya pendaftaran bisa digratiskan 100%.</p>
+                    <Button variant="outline" size="sm" className="mt-2" onClick={() => setShowGratisPtk(true)}>
+                      Gratiskan (Anak PTK)
+                    </Button>
                   </div>
                 )}
                 {spmbReadinessLoading && (
@@ -409,6 +421,19 @@ function PembayaranPMBContent() {
             </Card>
           </div>
         </>
+      )}
+
+      {selectedSiswa && showGratisPtk && (
+        <DialogGratisPendaftaranPtk
+          open={showGratisPtk}
+          siswa={{ id: selectedSiswa.id, nama: selectedSiswa.nama }}
+          nominal={spmbReadiness?.nominal ?? null}
+          onClose={() => setShowGratisPtk(false)}
+          onSuccess={() => {
+            void qc.invalidateQueries({ queryKey: ["spmb_payment_readiness", selectedSiswa.id] });
+            void qc.invalidateQueries({ queryKey: ["pembayaran"] });
+          }}
+        />
       )}
 
       {lastPayment && (

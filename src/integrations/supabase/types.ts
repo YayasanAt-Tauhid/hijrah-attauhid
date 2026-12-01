@@ -6151,6 +6151,14 @@ export type Database = {
         Args: { p_siswa_id: string }
         Returns: Json
       }
+      spmb_cari_pegawai_ptk: {
+        Args: { p_search: string }
+        Returns: { id: string; nama: string }[]
+      }
+      spmb_gratiskan_pendaftaran_ptk: {
+        Args: { p_siswa_id: string; p_pegawai_id: string; p_dokumen_url: string; p_catatan?: string | null }
+        Returns: Json
+      }
       can_manage_akademik_departemen: {
         Args: { _user_id: string; _departemen_id: string }
         Returns: boolean
