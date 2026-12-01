@@ -162,3 +162,7 @@ REVOKE ALL ON FUNCTION public.spmb_cari_pegawai_ptk(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.spmb_cari_pegawai_ptk(text) TO authenticated, service_role;
 REVOKE ALL ON FUNCTION public.spmb_gratiskan_pendaftaran_ptk(uuid,uuid,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.spmb_gratiskan_pendaftaran_ptk(uuid,uuid,text,text) TO authenticated, service_role;
+
+-- Samakan pemilik dengan fungsi keuangan lain (bukan superuser).
+ALTER FUNCTION public.spmb_cari_pegawai_ptk(text) OWNER TO proj_kqylkreswang_admin;
+ALTER FUNCTION public.spmb_gratiskan_pendaftaran_ptk(uuid,uuid,text,text) OWNER TO proj_kqylkreswang_admin;
