@@ -11,6 +11,7 @@ const selector = readRepoFile('src/components/shared/ReceiptOrientationSelect.ts
 const cashier = readRepoFile('src/pages/keuangan/InputPembayaran.tsx')
 const spmb = readRepoFile('src/pages/keuangan/PembayaranPMB.tsx')
 const recap = readRepoFile('src/pages/keuangan/RekapKasirSaya.tsx')
+const tagihan = readRepoFile('src/components/shared/PrintTagihan.tsx')
 
 describe('receipt print layout contract', () => {
   it('supports landscape and portrait continuous-form page sizes with safe printable widths', () => {
@@ -61,5 +62,19 @@ describe('receipt print layout contract', () => {
     expect(combined).toContain('text-[12pt] leading-[1.15]')
     expect(single).toContain('text-[12.5pt]')
     expect(combined).toContain('text-[12.5pt]')
+  })
+
+  // Cetak Tagihan di kasir harus memakai kertas continuous form & logo yang sama
+  // dengan kwitansi; sebelumnya jatuh ke @page bawaan A4 portrait dan logo aplikasi.
+  it('prints student bills on the same paper size, font and logo as receipts', () => {
+    expect(tagihan).toContain('data-print-orientation={orientation}')
+    expect(tagihan).toContain('orientation = "landscape"')
+    expect(tagihan).toContain('receipt-compact')
+    expect(tagihan).toContain('src={YAYASAN_PRINT_LOGO_URL}')
+    expect(tagihan).not.toContain('YAYASAN_LOGO_URL')
+    expect(tagihan).toContain('"Times New Roman", Times, serif')
+    expect(tagihan).toContain('text-[12pt] leading-[1.15]')
+    expect(cashier).toMatch(/<PrintTagihan[\s\S]*?orientation=\{kuitansiOrientation\}/)
+    expect(cashier).toContain('id="kuitansi-orientation-tagihan"')
   })
 })

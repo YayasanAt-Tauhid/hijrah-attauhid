@@ -2466,6 +2466,12 @@ function InputPembayaranContent() {
               tagihan={tagihanPrintItems}
               kelasNama={kelasNama}
               lembagaNama={lembagaNama}
+              orientation={kuitansiOrientation}
+            />
+            <ReceiptOrientationSelect
+              id="kuitansi-orientation-tagihan"
+              value={kuitansiOrientation}
+              onValueChange={setKuitansiOrientation}
             />
             <DialogFooter>
               <Button variant="outline" onClick={() => setShowTagihanPrint(false)}>Tutup</Button>
