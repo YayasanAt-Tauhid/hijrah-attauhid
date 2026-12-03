@@ -45,3 +45,17 @@ export function labelJenisFilter(rows: JenisRow[], key: string): string | null {
   if (key === SEMUA_JENIS) return null;
   return rows.some((row) => row.jenis_nama === key) ? key : null;
 }
+
+/**
+ * Nama jenis untuk rekap: SPP SMP/SMA/MTA dipisah menurut kategori layanan yang
+ * dibekukan di pembayaran (pembayaran.spp_kategori), mis. "SPP SMP Asrama".
+ * Kategori umum/belum terverifikasi/kosong (histori) memakai nama jenis apa adanya.
+ */
+export function labelJenisSpp(jenisNama: string, sppKategori: string | null | undefined): string {
+  const tambahan = sppKategori === "asrama" ? "Asrama" : sppKategori === "non_asrama" ? "Non Asrama" : null;
+  if (!tambahan) return jenisNama;
+  const sudahAda = sppKategori === "asrama"
+    ? /asrama/i.test(jenisNama) && !/non[\s_-]*asrama/i.test(jenisNama)
+    : /non[\s_-]*asrama/i.test(jenisNama);
+  return sudahAda ? jenisNama : `${jenisNama} ${tambahan}`;
+}

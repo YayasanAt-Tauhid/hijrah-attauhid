@@ -5,8 +5,7 @@ import {
   filterByJenis,
   labelJenisFilter,
   listJenis,
-  resolveJenisFilter,
-} from "./rekapKasirJenis";
+  resolveJenisFilter, labelJenisSpp } from "./rekapKasirJenis";
 
 type Row = Parameters<typeof listJenis>[0][number];
 
@@ -96,5 +95,24 @@ describe("kombinasi filter lembaga dan jenis", () => {
       transaksi_spmb: 1,
       transaksi_siswa: 0,
     });
+  });
+});
+
+describe("labelJenisSpp", () => {
+  it("memisahkan SPP asrama dan non asrama", () => {
+    expect(labelJenisSpp("SPP SMP", "asrama")).toBe("SPP SMP Asrama");
+    expect(labelJenisSpp("SPP SMA", "non_asrama")).toBe("SPP SMA Non Asrama");
+  });
+
+  it("jenis tanpa kategori asrama tidak berubah", () => {
+    expect(labelJenisSpp("SPP SD", "umum")).toBe("SPP SD");
+    expect(labelJenisSpp("SPP SMP", "belum_terverifikasi")).toBe("SPP SMP");
+    expect(labelJenisSpp("SPP SMP", null)).toBe("SPP SMP");
+    expect(labelJenisSpp("UANG SERAGAM", undefined)).toBe("UANG SERAGAM");
+  });
+
+  it("tidak menggandakan kata yang sudah ada di nama jenis", () => {
+    expect(labelJenisSpp("SPP SMP Asrama", "asrama")).toBe("SPP SMP Asrama");
+    expect(labelJenisSpp("SPP SMP NON ASRAMA", "non_asrama")).toBe("SPP SMP NON ASRAMA");
   });
 });

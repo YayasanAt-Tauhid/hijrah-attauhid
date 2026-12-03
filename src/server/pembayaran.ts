@@ -25,6 +25,7 @@ import { formatSequenceOverrideNote } from "@/lib/sequenceOverride";
 import { authMiddleware, checkPermission, ForbiddenError, requireContext, requirePermission } from "./auth";
 import { createAdminClient } from "./supabase";
 import { parseRekapKasirRange } from "@/lib/rekapKasirRange";
+import { labelJenisSpp } from "@/lib/rekapKasirJenis";
 import { closeOnlineSessionsForBills } from "./midtransSessions";
 
 // audit_keuangan belum ada di tipe Supabase yang dihasilkan; klien dipersempit
@@ -506,7 +507,7 @@ export const getRekapKasirSaya = createServerFn({ method: "POST" })
     let query = admin
       .from("pembayaran")
       .select(
-        "id, jumlah, tanggal_bayar, bulan, keterangan, siswa_id, petugas_id, petugas:petugas_id(nama), jenis_pembayaran:jenis_id(nama), siswa:siswa_id(nama, nis, nisn, status, kelas_siswa(aktif, kelas:kelas_id(nama))), departemen:departemen_id(kode, nama), jurnal:jurnal_id(nomor)"
+        "id, jumlah, tanggal_bayar, bulan, keterangan, siswa_id, spp_kategori, petugas_id, petugas:petugas_id(nama), jenis_pembayaran:jenis_id(nama), siswa:siswa_id(nama, nis, nisn, status, kelas_siswa(aktif, kelas:kelas_id(nama))), departemen:departemen_id(kode, nama), jurnal:jurnal_id(nomor)"
       )
       .gte("tanggal_bayar", dari)
       .lte("tanggal_bayar", sampai);
@@ -569,7 +570,7 @@ export const getRekapKasirSaya = createServerFn({ method: "POST" })
         siswa_nisn: row.siswa?.nisn?.trim() || null,
         siswa_status: row.siswa?.status ?? null,
         kelas_nama: kelasAktif?.kelas?.nama ?? null,
-        jenis_nama: row.jenis_pembayaran?.nama ?? "—",
+        jenis_nama: labelJenisSpp(row.jenis_pembayaran?.nama ?? "—", row.spp_kategori),
         departemen_nama: row.departemen?.nama ?? "—",
         departemen_kode: row.departemen?.kode ?? null,
         jurnal_nomor: row.jurnal?.nomor ?? null,

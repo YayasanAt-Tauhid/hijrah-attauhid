@@ -207,3 +207,17 @@ describe("getRekapKasirSaya — filter petugas", () => {
     expect(result.jumlah_transaksi).toBe(6);
   });
 });
+
+describe("getRekapKasirSaya — SPP asrama", () => {
+  it("memisahkan jenis SPP menurut kategori asrama yang tersimpan di pembayaran", async () => {
+    state.tables.pembayaran = [
+      { ...payment("a1", "2026-11-11"), spp_kategori: "asrama" },
+      { ...payment("a2", "2026-11-11"), spp_kategori: "non_asrama" },
+      { ...payment("a3", "2026-11-11"), spp_kategori: null },
+    ];
+    const result = await getRekapKasirSaya({ data: { tanggal: "2026-11-11" } });
+    const byId = Object.fromEntries(result.items.map((item) => [item.id, item.jenis_nama]));
+    expect(byId).toEqual({ a1: "SPP SMP Asrama", a2: "SPP SMP Non Asrama", a3: "SPP SMP" });
+  });
+});
+
