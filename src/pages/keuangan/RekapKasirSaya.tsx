@@ -38,6 +38,10 @@ import {
 import { parseRekapKasirRange, REKAP_KASIR_MAX_HARI } from "@/lib/rekapKasirRange";
 import { unduhRekapKasirExcel } from "@/lib/rekapKasirDownload";
 import { CetakRekapKasir } from "@/components/keuangan/CetakRekapKasir";
+import { summarizeRekapKasir } from "@/lib/rekapKasirSummary";
+
+const PETUGAS_SAYA = "saya";
+const PETUGAS_SEMUA = "semua";
 
 export default function RekapKasirSaya() {
   const { role, can, permissionsLoading } = useAuth();
@@ -45,10 +49,13 @@ export default function RekapKasirSaya() {
   if (!role || !can("keuangan.rekap_kasir")) {
     return <Unauthorized />;
   }
-  return <RekapKasirSayaContent />;
+  // Hak Laporan keuangan (keuangan, bendahara, sekretaris yayasan, admin) boleh
+  // melihat rekap semua petugas; server tetap memeriksa ulang hak ini.
+  return <RekapKasirSayaContent bolehLihatSemua={can("keuangan.laporan")} />;
 }
 
-function RekapKasirSayaContent() {
+function RekapKasirSayaContent({ bolehLihatSemua }: { bolehLihatSemua: boolean }) {
+  const [petugasFilter, setPetugasFilter] = useState<string>(bolehLihatSemua ? PETUGAS_SEMUA : PETUGAS_SAYA);
   const hariIni = format(new Date(), "yyyy-MM-dd");
   const [tanggalDari, setTanggalDari] = useState(hariIni);
   const [tanggalSampai, setTanggalSampai] = useState(hariIni);
@@ -70,10 +77,22 @@ function RekapKasirSayaContent() {
   }, [tanggalDari, tanggalSampai]);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["rekap_kasir_saya", tanggalDari, tanggalSampai],
+    queryKey: ["rekap_kasir_saya", tanggalDari, tanggalSampai, petugasFilter],
     enabled: !rangeError,
-    queryFn: async () => getRekapKasirSaya({ data: { tanggal_dari: tanggalDari, tanggal_sampai: tanggalSampai } }),
+    queryFn: async () => getRekapKasirSaya({
+      data: { tanggal_dari: tanggalDari, tanggal_sampai: tanggalSampai, petugas: petugasFilter },
+    }),
   });
+  const semuaPetugas = data?.mode_petugas === "semua";
+  const tampilkanFilterPetugas = bolehLihatSemua || !!data?.boleh_lihat_semua;
+  const opsiPetugas = useMemo(() => {
+    const opsi = data?.petugas_opsi ?? [];
+    // Petugas terpilih tetap ada di daftar walau tidak bertransaksi di periode baru.
+    if (petugasFilter !== PETUGAS_SAYA && petugasFilter !== PETUGAS_SEMUA && !opsi.some((o) => o.id === petugasFilter)) {
+      return [...opsi, { id: petugasFilter, nama: data?.petugas_nama || "Petugas terpilih" }];
+    }
+    return opsi;
+  }, [data, petugasFilter]);
 
   // Filter lembaga dan jenis pembayaran dijalankan di klien: setiap transaksi sudah
   // membawa keduanya. Daftar jenis mengikuti lembaga terpilih. Tabel, statistik,
@@ -88,6 +107,10 @@ function RekapKasirSayaContent() {
   const itemsTerfilter = useMemo(() => filterByJenis(itemsLembaga, jenisAktif), [itemsLembaga, jenisAktif]);
   const jenisLabel = labelJenisFilter(itemsLembaga, jenisAktif);
   const statistik = useMemo(() => hitungStatistikRekap(itemsTerfilter), [itemsTerfilter]);
+  const perPetugas = useMemo(
+    () => (semuaPetugas ? summarizeRekapKasir(itemsTerfilter).perPetugas : []),
+    [semuaPetugas, itemsTerfilter],
+  );
 
   // Cetak / PDF: render laporan cetak, tunggu logo termuat (maks. 2 detik),
   // lalu buka dialog cetak browser (pilih printer atau "Simpan sebagai PDF").
@@ -113,7 +136,9 @@ function RekapKasirSayaContent() {
     if (!data) return;
     setMengunduh(true);
     try {
-      await unduhRekapKasirExcel({ ...data, items: itemsTerfilter, lembaga_label: lembagaLabel, jenis_label: jenisLabel });
+      await unduhRekapKasirExcel({
+        ...data, items: itemsTerfilter, lembaga_label: lembagaLabel, jenis_label: jenisLabel, semua_petugas: semuaPetugas,
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal membuat laporan Excel");
     } finally {
@@ -160,6 +185,9 @@ function RekapKasirSayaContent() {
     { key: "jumlah", label: "Jumlah", render: (value) => formatRupiah(Number(value || 0)) },
     { key: "jurnal_nomor", label: "No. Jurnal", render: (value) => (value as string) || "-" },
     { key: "keterangan", label: "Keterangan", render: (value) => (value as string) || "-" },
+    ...(semuaPetugas
+      ? [{ key: "petugas_nama", label: "Petugas", render: (value: unknown) => (value as string) || "-" } as DataTableColumn<RekapKasirSayaRow>]
+      : []),
     {
       key: "aksi",
       label: "Aksi",
@@ -182,15 +210,34 @@ function RekapKasirSayaContent() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold text-foreground">Rekap Kasir Saya</h1>
+        <h1 className="text-2xl font-bold text-foreground">{tampilkanFilterPetugas ? "Rekap Kasir" : "Rekap Kasir Saya"}</h1>
         <p className="text-sm text-muted-foreground">
-          Hanya menampilkan transaksi loket yang dicatat oleh akun petugas yang sedang login.
+          {tampilkanFilterPetugas
+            ? "Transaksi loket per petugas kasir. Pilih Semua petugas, satu petugas, atau transaksi Anda sendiri. Pembayaran online tidak termasuk."
+            : "Hanya menampilkan transaksi loket yang dicatat oleh akun petugas yang sedang login."}
         </p>
       </div>
 
       <Card>
         <CardContent className="pt-6">
           <div className="flex flex-wrap items-end gap-4">
+            {tampilkanFilterPetugas && (
+              <div>
+                <Label htmlFor="rekap-petugas">Petugas</Label>
+                <Select value={petugasFilter} onValueChange={setPetugasFilter}>
+                  <SelectTrigger id="rekap-petugas" className="w-56">
+                    <SelectValue placeholder="Semua petugas" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={PETUGAS_SEMUA}>Semua petugas</SelectItem>
+                    <SelectItem value={PETUGAS_SAYA}>Transaksi saya</SelectItem>
+                    {opsiPetugas.map((opsi) => (
+                      <SelectItem key={opsi.id} value={opsi.id}>{opsi.nama}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div>
               <Label htmlFor="rekap-dari">Dari Tanggal</Label>
               <Input
@@ -249,6 +296,7 @@ function RekapKasirSayaContent() {
               ) : (
                 <p>{tanggalLabel}</p>
               )}
+              {semuaPetugas && <p>Petugas: <span className="font-medium text-foreground">Semua petugas</span></p>}
               {data?.petugas_nama && <p>Petugas: <span className="font-medium text-foreground">{data.petugas_nama}</span></p>}
             </div>
             <div className="ml-auto flex flex-wrap gap-2">
@@ -295,6 +343,38 @@ function RekapKasirSayaContent() {
         </div>
       )}
 
+      {semuaPetugas && !isLoading && (
+        <Card>
+          <CardContent className="pt-6">
+            <p className="mb-3 font-semibold">Rekap per Petugas</p>
+            {perPetugas.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Belum ada transaksi loket pada periode ini.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm" aria-label="Rekap per Petugas">
+                  <thead>
+                    <tr className="border-b text-left text-muted-foreground">
+                      <th className="py-2 pr-4 font-medium">Petugas</th>
+                      <th className="py-2 pr-4 text-right font-medium">Transaksi</th>
+                      <th className="py-2 text-right font-medium">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {perPetugas.map((agg) => (
+                      <tr key={agg.nama} className="border-b last:border-0">
+                        <td className="py-2 pr-4">{agg.nama}</td>
+                        <td className="py-2 pr-4 text-right">{agg.count}</td>
+                        <td className="py-2 text-right">{formatRupiah(agg.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardContent className="pt-6">
           <DataTable
@@ -306,7 +386,9 @@ function RekapKasirSayaContent() {
             emptyMessage={
               lembagaLabel || jenisLabel
                 ? "Belum ada transaksi dengan filter ini pada periode ini."
-                : "Belum ada transaksi yang Anda catat pada periode ini."
+                : data?.mode_petugas === "saya"
+                  ? "Belum ada transaksi yang Anda catat pada periode ini."
+                  : "Belum ada transaksi loket petugas ini pada periode ini."
             }
           />
         </CardContent>
@@ -318,6 +400,7 @@ function RekapKasirSayaContent() {
           lembagaLabel={lembagaLabel}
           jenisLabel={jenisLabel}
           petugasNama={data.petugas_nama}
+          semuaPetugas={semuaPetugas}
           bendaharaNama={data.bendahara_nama}
           dari={data.tanggal_dari}
           sampai={data.tanggal_sampai}
@@ -356,7 +439,7 @@ function RekapKasirSayaContent() {
                 }}
                 kelasNama={printRow.siswa_status === "calon" ? "Calon Murid" : printRow.kelas_nama || "-"}
                 lembagaNama={printReceipt.lembaga_nama || printRow.departemen_nama}
-                petugasNama={printReceipt.petugas_nama || data?.petugas_nama || undefined}
+                petugasNama={printReceipt.petugas_nama || printRow.petugas_nama || data?.petugas_nama || undefined}
                 metode={printReceipt.payment_method || "Tunai"}
                 receiptStatus={printReceipt.status}
                 orientation={kuitansiOrientation}
@@ -379,7 +462,7 @@ function RekapKasirSayaContent() {
                 }}
                 kelasNama={printRow.siswa_status === "calon" ? "Calon Murid" : printRow.kelas_nama || "-"}
                 lembagaNama={printRow.departemen_nama}
-                petugasNama={data?.petugas_nama || undefined}
+                petugasNama={printRow.petugas_nama || data?.petugas_nama || undefined}
                 orientation={kuitansiOrientation}
               />
             )}

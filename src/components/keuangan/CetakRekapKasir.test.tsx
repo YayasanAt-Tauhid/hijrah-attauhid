@@ -163,4 +163,26 @@ describe("CetakRekapKasir dengan filter jenis pembayaran", () => {
     const root = document.getElementById("rekap-kasir-print")!;
     expect(root.textContent).not.toContain("Jenis :");
   });
+
+  it("semua petugas: kop menyebut Semua petugas, ada rekap per petugas dan kolom Petugas", () => {
+    renderPrint({
+      petugasNama: null,
+      semuaPetugas: true,
+      items: items.map((it, index) => ({ ...it, petugas_nama: index === 2 ? "Ahmad Kasir" : "Fitri Yanto, S.Si" })),
+    });
+    const perPetugas = screen.getByRole("table", { name: "Rekap per Petugas" });
+    expect(perPetugas.textContent).toContain("Ahmad Kasir");
+    expect(perPetugas.textContent).toContain("900.000");
+    const rincian = screen.getByRole("table", { name: "Rincian Penerimaan" });
+    expect(within(rincian).getAllByRole("columnheader").map((th) => th.textContent)).toContain("Petugas");
+    expect(document.body.textContent).toContain("Petugas : Semua petugas");
+    // Tanda tangan kasir dibiarkan kosong karena laporan berisi banyak petugas.
+    expect(screen.getByTestId("rekap-kasir-ttd").textContent).not.toContain("Fitri Yanto, S.Si");
+  });
+
+  it("tanpa semua petugas tidak menampilkan rekap per petugas", () => {
+    renderPrint();
+    expect(screen.queryByRole("table", { name: "Rekap per Petugas" })).toBeNull();
+  });
 });
+

@@ -23,6 +23,8 @@ export interface CetakRekapKasirProps {
   lembagaLabel?: string | null;
   /** Jenis pembayaran yang difilter; kosong = Semua Jenis. */
   jenisLabel?: string | null;
+  /** Rekap gabungan semua petugas: tambah rekap per petugas dan kolom Petugas. */
+  semuaPetugas?: boolean;
   /** Dipanggil sekali setelah logo selesai dimuat (atau gagal), tanda siap dicetak. */
   onReady?: () => void;
 }
@@ -32,6 +34,8 @@ const TTD_KOSONG = "(................................)";
 const angka = (value: number) => new Intl.NumberFormat("id-ID").format(value);
 // No, Tanggal, No. Kwitansi, Nama, NIS/NISN, Kelas, Lembaga, Jenis, Periode, Metode, Jumlah, No. Jurnal, Keterangan
 const RINCIAN_MM = [9, 17, 28, 34, 42, 12, 14, 25, 24, 15, 15, 24, 18];
+// Sama, ditambah kolom Petugas di akhir; total tetap 277 mm.
+const RINCIAN_MM_PETUGAS = [8, 16, 27, 30, 36, 11, 13, 22, 21, 14, 15, 23, 18, 23];
 
 /**
  * Laporan rekap kasir versi cetak/PDF (A4 landscape, berwarna), isi dan angka
@@ -48,6 +52,7 @@ export function CetakRekapKasir({
   dicetakPada,
   lembagaLabel,
   jenisLabel,
+  semuaPetugas = false,
   onReady,
 }: CetakRekapKasirProps) {
   const summary = useMemo(() => summarizeRekapKasir(items), [items]);
@@ -67,7 +72,7 @@ export function CetakRekapKasir({
         <p className="rekap-kop-yayasan">{YAYASAN}</p>
         <p className="rekap-kop-judul">{judul}</p>
         <p>
-          Petugas : {petugasNama?.trim() || "-"}
+          Petugas : {semuaPetugas ? "Semua petugas" : petugasNama?.trim() || "-"}
           <span className="rekap-kop-sep">·</span>
           Periode : {periodeRekap(dari, sampai)}
           {lembagaLabel && (
@@ -183,9 +188,33 @@ export function CetakRekapKasir({
         </tbody>
       </table>
 
+      {semuaPetugas && (
+        <>
+          <p className="rekap-section">D. Rekap per Petugas</p>
+          <table aria-label="Rekap per Petugas">
+            <thead>
+              <tr><th>No</th><th>Petugas</th><th>Transaksi</th><th>Total (Rp)</th></tr>
+            </thead>
+            <tbody>
+              {summary.perPetugas.map((agg, index) => (
+                <tr key={agg.nama}>
+                  <td className="center">{index + 1}</td>
+                  <td>{agg.nama}</td>
+                  <td className="center">{agg.count}</td>
+                  <td className="num">{angka(agg.total)}</td>
+                </tr>
+              ))}
+              {summary.perPetugas.length === 0 && (
+                <tr><td colSpan={4} className="center">-</td></tr>
+              )}
+            </tbody>
+          </table>
+        </>
+      )}
+
       <div className="rekap-ttd" data-testid="rekap-kasir-ttd">
         {[
-          { label: "Kasir,", nama: petugasNama?.trim() || "" },
+          { label: "Kasir,", nama: semuaPetugas ? "" : petugasNama?.trim() || "" },
           { label: "Staf Keuangan,", nama: "" },
           { label: "Mengetahui, Bendahara,", nama: bendaharaNama?.trim() || "" },
         ].map((block) => (
@@ -202,13 +231,14 @@ export function CetakRekapKasir({
         <table className="rekap-rincian" aria-label="Rincian Penerimaan">
           {/* Lebar tetap (mm, total 277 = lebar cetak A4 landscape) agar kolom kode muat satu baris. */}
           <colgroup>
-            {RINCIAN_MM.map((mm, index) => <col key={index} style={{ width: `${mm}mm` }} />)}
+            {(semuaPetugas ? RINCIAN_MM_PETUGAS : RINCIAN_MM).map((mm, index) => <col key={index} style={{ width: `${mm}mm` }} />)}
           </colgroup>
           <thead>
             <tr>
               <th>No</th><th>Tanggal</th><th>No. Kwitansi</th><th>Nama</th><th>NIS / NISN</th>
               <th>Kelas</th><th>Lembaga</th><th>Jenis Pembayaran</th><th>Periode</th><th>Metode</th>
               <th>Jumlah (Rp)</th><th>No. Jurnal</th><th>Keterangan</th>
+              {semuaPetugas && <th>Petugas</th>}
             </tr>
           </thead>
           <tbody>
@@ -228,12 +258,13 @@ export function CetakRekapKasir({
                 <td className="num">{angka(row.jumlah)}</td>
                 <td className="nw">{row.jurnal_nomor || "-"}</td>
                 <td>{row.keterangan || "-"}</td>
+                {semuaPetugas && <td>{row.petugas_nama?.trim() || "-"}</td>}
               </tr>
             ))}
             <tr className="total">
               <td colSpan={10} className="num">TOTAL</td>
               <td className="num">{angka(summary.total)}</td>
-              <td colSpan={2} />
+              <td colSpan={semuaPetugas ? 3 : 2} />
             </tr>
           </tbody>
         </table>

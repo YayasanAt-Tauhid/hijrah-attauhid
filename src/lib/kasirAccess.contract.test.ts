@@ -58,7 +58,12 @@ describe("Kasir payment access contract", () => {
 
   it("limits cashier recap to the logged-in employee and keeps direct cancellation behind its own permission", () => {
     expect(pembayaranServer).toContain('export const getRekapKasirSaya');
-    expect(pembayaranServer).toContain('.in("petugas_id", [userId, profile.pegawai_id])');
+    // Tanpa hak Laporan keuangan, query dibatasi ke identitas petugas yang login;
+    // melihat petugas lain/semua petugas wajib lolos keuangan.laporan di server.
+    expect(pembayaranServer).toContain('const identitasSaya = [userId, profile?.pegawai_id]');
+    expect(pembayaranServer).toContain('query = query.in("petugas_id", identitasSaya)');
+    expect(pembayaranServer).toContain('await checkPermission(admin, userId, "keuangan.laporan")');
+    expect(pembayaranServer).toContain('if (mode !== "saya" && !bolehLihatSemua)');
     // Pembatalan langsung bukan untuk kasir/keuangan: mereka mengajukan lewat pembatalanPembayaran.ts.
     const direct = pembayaranServer.slice(pembayaranServer.indexOf("export const batalkanPembayaran"));
     expect(direct).toContain('await requirePermission(admin, userId, "keuangan.pembatalan.langsung")');

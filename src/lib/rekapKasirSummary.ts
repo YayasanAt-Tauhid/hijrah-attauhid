@@ -21,6 +21,8 @@ export interface RekapKasirItem {
   receipt_number: string | null;
   payment_method: string | null;
   periode_label: string | null;
+  /** Nama petugas loket; diisi server, dipakai saat merekap semua petugas. */
+  petugas_nama?: string | null;
 }
 
 export interface RekapKasirAgg {
@@ -36,6 +38,8 @@ export interface RekapKasirSummary {
   perMetode: Array<RekapKasirAgg & { metode: string }>;
   /** perMetode mengikuti urutan `methods`. */
   perTanggal: Array<RekapKasirAgg & { tanggal: string; perMetode: number[] }>;
+  /** Urut nama petugas. */
+  perPetugas: Array<RekapKasirAgg & { nama: string }>;
   count: number;
   total: number;
 }
@@ -125,7 +129,14 @@ export function summarizeRekapKasir(input: RekapKasirItem[]): RekapKasirSummary 
   const lembagaMap = new Map<string, Map<string, RekapKasirAgg>>();
   const metodeMap = new Map<string, RekapKasirAgg>();
   const tanggalMap = new Map<string, RekapKasirItem[]>();
+  const petugasMap = new Map<string, RekapKasirAgg>();
   for (const item of items) {
+    const petugas = nameOf(item.petugas_nama);
+    const petugasAgg = petugasMap.get(petugas) ?? { count: 0, total: 0 };
+    petugasAgg.count += 1;
+    petugasAgg.total += item.jumlah;
+    petugasMap.set(petugas, petugasAgg);
+
     const lembaga = nameOf(item.departemen_nama);
     const jenis = nameOf(item.jenis_nama);
     const byJenis = lembagaMap.get(lembaga) ?? new Map<string, RekapKasirAgg>();
@@ -175,6 +186,7 @@ export function summarizeRekapKasir(input: RekapKasirItem[]): RekapKasirSummary 
     methods,
     perMetode: methods.map((metode) => ({ metode, ...metodeMap.get(metode)! })),
     perTanggal,
+    perPetugas: [...petugasMap.keys()].sort(byName).map((nama) => ({ nama, ...petugasMap.get(nama)! })),
     count: items.length,
     total: items.reduce((sum, item) => sum + item.jumlah, 0),
   };

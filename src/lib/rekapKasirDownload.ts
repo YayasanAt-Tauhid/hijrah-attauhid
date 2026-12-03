@@ -11,6 +11,8 @@ export interface RekapKasirDownloadData {
   lembaga_label?: string | null;
   /** Jenis pembayaran yang difilter; kosong = Semua Jenis. */
   jenis_label?: string | null;
+  /** Rekap gabungan semua petugas. */
+  semua_petugas?: boolean;
 }
 
 /**
@@ -37,6 +39,7 @@ export const unduhRekapKasirExcel = createClientOnlyFn(async (data: RekapKasirDo
     items: data.items,
     lembagaLabel: data.lembaga_label ?? null,
     jenisLabel: data.jenis_label ?? null,
+    semuaPetugas: data.semua_petugas ?? false,
     logo,
   });
   const buffer = await workbook.xlsx.writeBuffer();

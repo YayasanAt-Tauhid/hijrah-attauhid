@@ -271,7 +271,7 @@ describe("halaman Rekap Kasir Saya", () => {
     expect(page).toContain("tanggal_sampai: tanggalSampai");
     expect(page).toContain("Unduh Laporan Excel");
     // Unduhan dan cetak harus memakai baris terfilter lembaga, bukan semua baris.
-    expect(page).toContain("await unduhRekapKasirExcel({ ...data, items: itemsTerfilter, lembaga_label: lembagaLabel, jenis_label: jenisLabel })");
+    expect(page).toContain("...data, items: itemsTerfilter, lembaga_label: lembagaLabel, jenis_label: jenisLabel, semua_petugas: semuaPetugas,");
     expect(page).toContain("items={itemsTerfilter}");
     expect(page).toContain("lembagaLabel={lembagaLabel}");
     expect(page).toContain("jenisLabel={jenisLabel}");
@@ -334,5 +334,30 @@ describe("filter jenis pembayaran pada laporan Excel", () => {
     const wb = await buildAndReload({ lembagaLabel: "SD — Sekolah Dasar" });
     const teks = sheetRows(wb.worksheets[0]).flat().map((v) => String(v ?? ""));
     expect(teks.some((t) => t.includes("Jenis :"))).toBe(false);
+  });
+});
+
+describe("buildRekapKasirWorkbook — semua petugas", () => {
+  const itemsPetugas = items.map((it, index) => ({ ...it, petugas_nama: index < 2 ? "Fitri Yanto, S.Si" : "Ahmad Kasir" }));
+
+  it("menambah rekap per petugas dan kolom Petugas di Rincian", async () => {
+    const wb = await buildAndReload({ items: itemsPetugas, petugasNama: null, semuaPetugas: true });
+    const rekap = sheetRows(wb.getWorksheet("Rekapitulasi")!);
+    expect(findRowIndex(rekap, "D. Rekap per Petugas")).toBeGreaterThan(-1);
+    expect(compact(findRow(rekap, "Ahmad Kasir"))).toEqual([1, "Ahmad Kasir", 3, 880000]);
+    expect(compact(findRow(rekap, "Fitri Yanto, S.Si"))).toEqual([2, "Fitri Yanto, S.Si", 2, 900000]);
+    expect(rekap.some((row) => String(row[1] ?? "").includes("Petugas : Semua petugas"))).toBe(true);
+
+    const rincian = sheetRows(wb.getWorksheet("Rincian")!);
+    const headerIndex = rincian.findIndex((row) => row[0] === "No");
+    expect(rincian[headerIndex][13]).toBe("Petugas");
+    expect(rincian[headerIndex + 1][13]).toBe("Fitri Yanto, S.Si");
+  });
+
+  it("tanpa semuaPetugas tidak ada rekap per petugas maupun kolom Petugas", async () => {
+    const wb = await buildAndReload({ items: itemsPetugas });
+    expect(findRowIndex(sheetRows(wb.getWorksheet("Rekapitulasi")!), "D. Rekap per Petugas")).toBe(-1);
+    const rincian = sheetRows(wb.getWorksheet("Rincian")!);
+    expect(rincian.find((row) => row[0] === "No")).not.toContain("Petugas");
   });
 });

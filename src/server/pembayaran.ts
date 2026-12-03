@@ -22,7 +22,7 @@ import {
 import { evaluateMonthlyGate } from "@/lib/monthlyPrerequisiteGate";
 import { evaluateOneTimeGate } from "@/lib/oneTimePrerequisiteGate";
 import { formatSequenceOverrideNote } from "@/lib/sequenceOverride";
-import { authMiddleware, requireContext, requirePermission } from "./auth";
+import { authMiddleware, checkPermission, ForbiddenError, requireContext, requirePermission } from "./auth";
 import { createAdminClient } from "./supabase";
 import { parseRekapKasirRange } from "@/lib/rekapKasirRange";
 import { closeOnlineSessionsForBills } from "./midtransSessions";
@@ -341,6 +341,16 @@ export interface RekapKasirSayaInput {
   tanggal?: string;
   tanggal_dari?: string;
   tanggal_sampai?: string;
+  /**
+   * "saya" (bawaan) = transaksi petugas yang login; "semua" = seluruh petugas loket;
+   * selain itu = pegawai_id satu petugas. Selain "saya" hanya untuk hak Laporan keuangan.
+   */
+  petugas?: string;
+}
+
+export interface RekapKasirPetugasOpsi {
+  id: string;
+  nama: string;
 }
 
 export interface RekapKasirSayaRow {
@@ -362,10 +372,18 @@ export interface RekapKasirSayaRow {
   receipt_number: string | null;
   payment_method: string | null;
   periode_label: string | null;
+  petugas_id: string | null;
+  petugas_nama: string | null;
 }
 
 export interface RekapKasirSayaResult {
+  /** Nama petugas yang direkap; null bila "Semua petugas". */
   petugas_nama: string | null;
+  mode_petugas: "saya" | "semua" | "petugas";
+  /** True bila akun boleh melihat rekap petugas lain (hak Laporan keuangan). */
+  boleh_lihat_semua: boolean;
+  /** Petugas yang bertransaksi pada periode ini (kosong bila tidak berhak). */
+  petugas_opsi: RekapKasirPetugasOpsi[];
   /** Dari Pengaturan → Profil Yayasan, untuk blok tanda tangan laporan. */
   bendahara_nama: string | null;
   tanggal_dari: string;
@@ -432,12 +450,15 @@ async function fetchReceiptInfoByPayment(
   return result;
 }
 
+export const PETUGAS_TANPA_NAMA = "Petugas tanpa nama";
+
 /**
- * Rekap transaksi loket milik petugas yang sedang login.
+ * Rekap transaksi loket.
  *
- * Kasir sengaja tidak mendapat akses Rekap Harian yayasan. Query ini selalu
- * dibatasi ke pegawai yang terhubung ke akun login, sehingga "Rekap Kasir
- * Saya" tidak dapat dipakai untuk membaca transaksi petugas lain.
+ * Bawaan: hanya transaksi petugas yang sedang login. Kasir tidak mendapat akses
+ * Rekap Harian yayasan, jadi permintaan "semua" atau petugas lain ditolak di
+ * server kecuali akun punya hak Laporan keuangan (keuangan.laporan).
+ * Pembayaran tanpa petugas (pembayaran online) tidak ikut direkap.
  */
 export const getRekapKasirSaya = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -448,6 +469,16 @@ export const getRekapKasirSaya = createServerFn({ method: "POST" })
     await requirePermission(admin, userId, "keuangan.pembayaran");
 
     const { dari, sampai } = parseRekapKasirRange(data ?? {});
+    const pilihan = data?.petugas?.trim() || "saya";
+    const mode: RekapKasirSayaResult["mode_petugas"] =
+      pilihan === "saya" ? "saya" : pilihan === "semua" ? "semua" : "petugas";
+
+    const { allowed: bolehLihatSemua } = await checkPermission(admin, userId, "keuangan.laporan");
+    if (mode !== "saya" && !bolehLihatSemua) {
+      throw new ForbiddenError(
+        "Hanya peran dengan hak Laporan keuangan yang dapat melihat rekap petugas lain."
+      );
+    }
 
     const { data: profile, error: profileError } = await admin
       .from("users_profile")
@@ -457,17 +488,12 @@ export const getRekapKasirSaya = createServerFn({ method: "POST" })
     if (profileError) {
       throw new Error("Gagal membaca profil petugas: " + profileError.message);
     }
-    if (!profile?.pegawai_id) {
+    if (mode === "saya" && !profile?.pegawai_id) {
       throw new Error(
         "Akun ini belum terhubung ke data pegawai. Hubungkan akun ke pegawai terlebih dahulu agar Rekap Kasir Saya dapat digunakan."
       );
     }
-
-    const { data: pegawai } = await admin
-      .from("pegawai")
-      .select("nama")
-      .eq("id", profile.pegawai_id)
-      .maybeSingle();
+    const identitasSaya = [userId, profile?.pegawai_id].filter((id): id is string => !!id);
 
     // Nama Bendahara hanya pelengkap tanda tangan laporan: bila gagal dibaca,
     // rekap tetap dikembalikan dengan kolom tanda tangan kosong.
@@ -477,30 +503,56 @@ export const getRekapKasirSaya = createServerFn({ method: "POST" })
       .limit(1)
       .maybeSingle();
 
-    const { data: rows, error } = await admin
+    let query = admin
       .from("pembayaran")
       .select(
-        "id, jumlah, tanggal_bayar, bulan, keterangan, siswa_id, jenis_pembayaran:jenis_id(nama), siswa:siswa_id(nama, nis, nisn, status, kelas_siswa(aktif, kelas:kelas_id(nama))), departemen:departemen_id(kode, nama), jurnal:jurnal_id(nomor)"
+        "id, jumlah, tanggal_bayar, bulan, keterangan, siswa_id, petugas_id, petugas:petugas_id(nama), jenis_pembayaran:jenis_id(nama), siswa:siswa_id(nama, nis, nisn, status, kelas_siswa(aktif, kelas:kelas_id(nama))), departemen:departemen_id(kode, nama), jurnal:jurnal_id(nomor)"
       )
       .gte("tanggal_bayar", dari)
-      .lte("tanggal_bayar", sampai)
-      // Pembayaran loket saat ini menyimpan auth user id sebagai petugas_id.
-      // Data historis/legacy dapat menyimpan pegawai_id, jadi terima keduanya
-      // agar Rekap Kasir Saya tetap terbatas pada identitas petugas yang sama.
-      .in("petugas_id", [userId, profile.pegawai_id]);
+      .lte("tanggal_bayar", sampai);
+    if (bolehLihatSemua) {
+      // Ambil semua transaksi loket di periode ini sekali, lalu saring di bawah,
+      // supaya daftar pilihan petugas ikut tersedia.
+      query = query.not("petugas_id", "is", null);
+    } else {
+      // Pembayaran loket menyimpan pegawai_id sebagai petugas_id; data lama
+      // dapat menyimpan auth user id, jadi terima keduanya.
+      query = query.in("petugas_id", identitasSaya);
+    }
+    const { data: rows, error } = await query;
 
     if (error) {
       throw new Error("Gagal mengambil rekap kasir: " + error.message);
     }
 
+    const semuaRows = (rows ?? []) as any[];
+    const opsiMap = new Map<string, string>();
+    if (bolehLihatSemua) {
+      for (const row of semuaRows) {
+        if (!row.petugas_id || opsiMap.has(row.petugas_id)) continue;
+        opsiMap.set(row.petugas_id, row.petugas?.nama?.trim() || PETUGAS_TANPA_NAMA);
+      }
+    }
+    const petugasOpsi = [...opsiMap.entries()]
+      .map(([id, nama]) => ({ id, nama }))
+      .sort((a, b) => {
+        const aTanpa = a.nama === PETUGAS_TANPA_NAMA ? 1 : 0;
+        const bTanpa = b.nama === PETUGAS_TANPA_NAMA ? 1 : 0;
+        return aTanpa - bTanpa || a.nama.localeCompare(b.nama, "id");
+      });
+
+    const rowsTerpilih = semuaRows.filter((row) => {
+      if (mode === "semua") return true;
+      if (mode === "petugas") return row.petugas_id === pilihan;
+      return identitasSaya.includes(row.petugas_id);
+    });
+
     const receiptInfo = await fetchReceiptInfoByPayment(
       admin,
-      ((rows ?? []) as unknown as Array<{ id?: string | null }>)
-        .map((row) => row.id)
-        .filter((id): id is string => !!id)
+      rowsTerpilih.map((row) => row.id).filter((id): id is string => !!id)
     );
 
-    const items: RekapKasirSayaRow[] = ((rows ?? []) as any[]).map((row) => {
+    const items: RekapKasirSayaRow[] = rowsTerpilih.map((row) => {
       const receipt = receiptInfo.get(row.id);
       const kelasAktif = Array.isArray(row.siswa?.kelas_siswa)
         ? row.siswa.kelas_siswa.find((ks: any) => ks?.aktif) ?? row.siswa.kelas_siswa[0]
@@ -524,14 +576,35 @@ export const getRekapKasirSaya = createServerFn({ method: "POST" })
         receipt_number: receipt?.receipt_number ?? null,
         payment_method: receipt?.payment_method ?? null,
         periode_label: receipt?.period_label ?? null,
+        petugas_id: row.petugas_id ?? null,
+        petugas_nama: row.petugas?.nama?.trim() || (row.petugas_id ? PETUGAS_TANPA_NAMA : null),
       };
     });
+
+    let petugasNama: string | null = null;
+    if (mode === "petugas") {
+      petugasNama = opsiMap.get(pilihan) ?? null;
+      if (!petugasNama) {
+        const { data: pegawaiPilihan } = await admin.from("pegawai").select("nama").eq("id", pilihan).maybeSingle();
+        petugasNama = pegawaiPilihan?.nama?.trim() || null;
+      }
+    } else if (mode === "saya" && profile?.pegawai_id) {
+      const { data: pegawai } = await admin
+        .from("pegawai")
+        .select("nama")
+        .eq("id", profile.pegawai_id)
+        .maybeSingle();
+      petugasNama = pegawai?.nama?.trim() || null;
+    }
 
     const totalPenerimaan = items.reduce((sum, item) => sum + item.jumlah, 0);
     const transaksiSpmb = items.filter((item) => item.siswa_status === "calon").length;
 
     return {
-      petugas_nama: pegawai?.nama?.trim() || null,
+      petugas_nama: petugasNama,
+      mode_petugas: mode,
+      boleh_lihat_semua: bolehLihatSemua,
+      petugas_opsi: petugasOpsi,
       bendahara_nama: sekolah?.bendahara?.trim() || null,
       tanggal_dari: dari,
       tanggal_sampai: sampai,

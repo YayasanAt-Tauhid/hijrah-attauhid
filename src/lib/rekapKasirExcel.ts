@@ -41,6 +41,8 @@ export interface RekapKasirExcelInput {
   lembagaLabel?: string | null;
   /** Jenis pembayaran yang difilter; kosong = Semua Jenis. */
   jenisLabel?: string | null;
+  /** Rekap gabungan semua petugas: tambah rekap per petugas dan kolom Petugas. */
+  semuaPetugas?: boolean;
 }
 
 /** Warna ARGB, selaras dengan hijau utama aplikasi (hsl 149 66% 25%). */
@@ -161,7 +163,7 @@ function letterhead(
     { text: YAYASAN, font: { size: 14, bold: true, color: { argb: REKAP_KASIR_WARNA.utama } } },
     { text: judul, font: { size: 12, bold: true } },
     // Label dan nilai dalam satu sel: kolom A dipakai logo dan kolom "No".
-    { text: `Petugas : ${safeText(input.petugasNama)}`, font: { size: 10 } },
+    { text: `Petugas : ${input.semuaPetugas ? "Semua petugas" : safeText(input.petugasNama)}`, font: { size: 10 } },
     {
       text:
         `Periode : ${periode}` +
@@ -254,6 +256,19 @@ function buildRekapitulasi(workbook: ExcelJS.Workbook, logoId: number | null, in
   });
   r++;
 
+  // D. Per petugas (hanya rekap gabungan semua petugas)
+  if (input.semuaPetugas) {
+    sectionTitle(ws, r++, "D. Rekap per Petugas");
+    headerRow(ws, r++, ["No", "Petugas", "Jumlah Transaksi", "Total (Rp)"]);
+    summary.perPetugas.forEach((agg, index) => {
+      tableRow(ws, r++, [index + 1, safeText(agg.nama), agg.count, agg.total], 4, {
+        countCols: [1, 3], amountCols: [4], fill: index % 2 ? REKAP_KASIR_WARNA.selang : undefined,
+      });
+    });
+    if (summary.perPetugas.length === 0) tableRow(ws, r++, ["", "-", 0, 0], 4, { countCols: [3], amountCols: [4] });
+    r++;
+  }
+
   // Total penerimaan
   tableRow(ws, r, ["", "TOTAL PENERIMAAN", summary.count, summary.total], 4, {
     countCols: [3], amountCols: [4], fill: REKAP_KASIR_WARNA.total, bold: true, topBorder: "double",
@@ -264,7 +279,10 @@ function buildRekapitulasi(workbook: ExcelJS.Workbook, logoId: number | null, in
 
   // Tanda tangan: Kasir, Staf Keuangan (penerima setoran), Mengetahui Bendahara
   const blocks: Array<{ from: number; to: number; label: string; nama: string }> = [
-    { from: 2, to: 2, label: "Kasir,", nama: input.petugasNama?.trim() ? `( ${safeText(input.petugasNama)} )` : TTD_KOSONG },
+    {
+      from: 2, to: 2, label: "Kasir,",
+      nama: !input.semuaPetugas && input.petugasNama?.trim() ? `( ${safeText(input.petugasNama)} )` : TTD_KOSONG,
+    },
     { from: 3, to: 4, label: "Staf Keuangan,", nama: TTD_KOSONG },
     {
       from: 5, to: 7, label: "Mengetahui, Bendahara,",
@@ -287,7 +305,7 @@ function buildRekapitulasi(workbook: ExcelJS.Workbook, logoId: number | null, in
 function buildRincian(workbook: ExcelJS.Workbook, logoId: number | null, input: RekapKasirExcelInput, summary: RekapKasirSummary) {
   const { items } = summary;
   const ws = workbook.addWorksheet("Rincian");
-  const widths = [7, 11, 18, 26, 27, 11, 9, 26, 15, 12, 14, 17, 24];
+  const widths = [7, 11, 18, 26, 27, 11, 9, 26, 15, 12, 14, 17, 24, ...(input.semuaPetugas ? [22] : [])];
   ws.columns = widths.map((width) => ({ width }));
   pageSetup(ws);
   let r = letterhead(ws, logoId, "RINCIAN PENERIMAAN KASIR", input, widths.length);
@@ -296,6 +314,7 @@ function buildRincian(workbook: ExcelJS.Workbook, logoId: number | null, input: 
   headerRow(ws, header, [
     "No", "Tanggal", "No. Kwitansi", "Nama", "NIS / NISN", "Kelas", "Lembaga",
     "Jenis Pembayaran", "Periode", "Metode", "Jumlah (Rp)", "No. Jurnal", "Keterangan",
+    ...(input.semuaPetugas ? ["Petugas"] : []),
   ]);
   items.forEach((item, index) => {
     tableRow(ws, r++, [
@@ -312,6 +331,7 @@ function buildRincian(workbook: ExcelJS.Workbook, logoId: number | null, input: 
       item.jumlah,
       safeText(item.jurnal_nomor),
       safeText(item.keterangan),
+      ...(input.semuaPetugas ? [safeText(item.petugas_nama)] : []),
     ], widths.length, {
       countCols: [1, 2, 6, 7, 10], amountCols: [11], fill: index % 2 ? REKAP_KASIR_WARNA.selang : undefined,
     });
@@ -324,7 +344,7 @@ function buildRincian(workbook: ExcelJS.Workbook, logoId: number | null, input: 
   });
 
   ws.views = [{ state: "frozen", xSplit: 0, ySplit: header }];
-  ws.autoFilter = `A${header}:M${header + items.length}`;
+  ws.autoFilter = `A${header}:${input.semuaPetugas ? "N" : "M"}${header + items.length}`;
   ws.pageSetup.printTitlesRow = `${header}:${header}`;
   return ws;
 }

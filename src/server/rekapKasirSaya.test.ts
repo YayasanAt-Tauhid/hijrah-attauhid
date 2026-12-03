@@ -5,6 +5,7 @@ type Row = Record<string, unknown>;
 const state = vi.hoisted(() => ({
   calls: [] as Array<{ table: string; op: string; column?: string; value?: unknown }>,
   tables: {} as Record<string, Array<Record<string, unknown>>>,
+  bolehLaporan: false,
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -31,6 +32,11 @@ vi.mock("./supabase", () => ({
         gte: (c: string, v: string) => { record("gte", c, v); filters.push((r) => String(r[c]) >= v); return q; },
         lte: (c: string, v: string) => { record("lte", c, v); filters.push((r) => String(r[c]) <= v); return q; },
         in: (c: string, v: unknown[]) => { record("in", c, v); filters.push((r) => v.includes(r[c])); return q; },
+        not: (c: string, op: string, v: unknown) => {
+          record("not", c, v);
+          if (op === "is" && v === null) filters.push((r) => r[c] !== null && r[c] !== undefined);
+          return q;
+        },
         order: () => q,
         limit: () => q,
         maybeSingle: () => Promise.resolve({ data: rows()[0] ?? null, error: null }),
@@ -45,14 +51,23 @@ vi.mock("./auth", () => ({
   authMiddleware: {},
   requireContext: () => ({ userId: "user-1" }),
   requirePermission: async () => "kasir",
+  checkPermission: async (_admin: unknown, _userId: string, permission: string) => ({
+    role: state.bolehLaporan ? "keuangan" : "kasir",
+    allowed: permission === "keuangan.laporan" && state.bolehLaporan,
+  }),
+  ForbiddenError: class ForbiddenError extends Error {
+    constructor(message = "Forbidden: akses ditolak") { super(message); this.name = "ForbiddenError"; }
+  },
 }));
 
 vi.mock("./midtransSessions", () => ({ closeOnlineSessionsForBills: vi.fn() }));
 
 import { getRekapKasirSaya } from "./pembayaran";
 
-const payment = (id: string, tanggal: string, petugas = "user-1"): Row => ({
+const NAMA_PETUGAS: Record<string, string> = { "peg-1": "Fitri Yanto, S.Si", "peg-2": "Ahmad Kasir" };
+const payment = (id: string, tanggal: string, petugas: string | null = "user-1"): Row => ({
   id, jumlah: 450000, tanggal_bayar: tanggal, bulan: 10, keterangan: null, siswa_id: "s1", petugas_id: petugas,
+  petugas: petugas && NAMA_PETUGAS[petugas] ? { nama: NAMA_PETUGAS[petugas] } : null,
   jenis_pembayaran: { nama: "SPP SMP" },
   siswa: { nama: "Nailah", nis: "257", nisn: "012", status: "aktif", kelas_siswa: [{ aktif: true, kelas: { nama: "8C" } }] },
   departemen: { kode: "SMP", nama: "SMP" },
@@ -61,6 +76,7 @@ const payment = (id: string, tanggal: string, petugas = "user-1"): Row => ({
 
 beforeEach(() => {
   state.calls = [];
+  state.bolehLaporan = false;
   state.tables = {
     users_profile: [{ id: "user-1", pegawai_id: "peg-1" }],
     pegawai: [{ id: "peg-1", nama: "Fitri Yanto, S.Si" }],
@@ -117,5 +133,77 @@ describe("getRekapKasirSaya", () => {
   it("rejects ranges longer than 31 days", async () => {
     await expect(getRekapKasirSaya({ data: { tanggal_dari: "2026-10-01", tanggal_sampai: "2026-11-11" } }))
       .rejects.toThrow(/31 hari/);
+  });
+});
+
+describe("getRekapKasirSaya — filter petugas", () => {
+  const RANGE = { tanggal_dari: "2026-11-10", tanggal_sampai: "2026-11-12" };
+  const tambahPetugasLain = () => {
+    state.tables.pembayaran.push(
+      payment("q1", "2026-11-11", "peg-2"),
+      payment("q2", "2026-11-12", "peg-2"),
+      payment("o1", "2026-11-11", null),
+    );
+  };
+
+  it("kasir tanpa hak Laporan keuangan tidak boleh melihat semua petugas", async () => {
+    tambahPetugasLain();
+    await expect(getRekapKasirSaya({ data: { ...RANGE, petugas: "semua" } })).rejects.toThrow(/Laporan keuangan/);
+    await expect(getRekapKasirSaya({ data: { ...RANGE, petugas: "peg-2" } })).rejects.toThrow(/Laporan keuangan/);
+  });
+
+  it("kasir tetap hanya mendapat transaksinya sendiri dan tanpa daftar petugas", async () => {
+    tambahPetugasLain();
+    const result = await getRekapKasirSaya({ data: RANGE });
+    expect(result.items.map((item) => item.id).sort()).toEqual(["p1", "p2", "p3"]);
+    expect(result.boleh_lihat_semua).toBe(false);
+    expect(result.petugas_opsi).toEqual([]);
+    expect(result.mode_petugas).toBe("saya");
+  });
+
+  it("role dengan hak Laporan keuangan dapat melihat semua petugas, tanpa pembayaran online", async () => {
+    tambahPetugasLain();
+    state.bolehLaporan = true;
+    const result = await getRekapKasirSaya({ data: { ...RANGE, petugas: "semua" } });
+    expect(result.mode_petugas).toBe("semua");
+    expect(result.items.map((item) => item.id).sort()).toEqual(["p1", "p2", "p3", "p4", "q1", "q2"]);
+    expect(result.items.find((item) => item.id === "q1")).toMatchObject({ petugas_id: "peg-2", petugas_nama: "Ahmad Kasir" });
+    expect(result.petugas_nama).toBeNull();
+    expect(result.total_penerimaan).toBe(6 * 450000);
+    expect(result.boleh_lihat_semua).toBe(true);
+    expect(result.petugas_opsi).toEqual([
+      { id: "peg-2", nama: "Ahmad Kasir" },
+      { id: "peg-1", nama: "Fitri Yanto, S.Si" },
+      // Data lama yang menyimpan auth user id tidak punya nama pegawai.
+      { id: "user-1", nama: "Petugas tanpa nama" },
+      { id: "user-lain", nama: "Petugas tanpa nama" },
+    ]);
+  });
+
+  it("role dengan hak Laporan keuangan dapat memilih satu petugas", async () => {
+    tambahPetugasLain();
+    state.bolehLaporan = true;
+    const result = await getRekapKasirSaya({ data: { ...RANGE, petugas: "peg-2" } });
+    expect(result.mode_petugas).toBe("petugas");
+    expect(result.items.map((item) => item.id).sort()).toEqual(["q1", "q2"]);
+    expect(result.petugas_nama).toBe("Ahmad Kasir");
+    expect(result.total_penerimaan).toBe(900000);
+  });
+
+  it("role dengan hak Laporan keuangan yang memilih 'saya' hanya melihat transaksinya sendiri", async () => {
+    tambahPetugasLain();
+    state.bolehLaporan = true;
+    const result = await getRekapKasirSaya({ data: RANGE });
+    expect(result.items.map((item) => item.id).sort()).toEqual(["p1", "p2", "p3"]);
+    expect(result.petugas_nama).toBe("Fitri Yanto, S.Si");
+    expect(result.petugas_opsi.map((o) => o.id)).toContain("peg-2");
+  });
+
+  it("melihat semua petugas tidak mewajibkan akun terhubung ke pegawai", async () => {
+    tambahPetugasLain();
+    state.bolehLaporan = true;
+    state.tables.users_profile = [{ id: "user-1", pegawai_id: null }];
+    const result = await getRekapKasirSaya({ data: { ...RANGE, petugas: "semua" } });
+    expect(result.jumlah_transaksi).toBe(6);
   });
 });

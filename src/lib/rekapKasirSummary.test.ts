@@ -94,3 +94,21 @@ describe("label helpers", () => {
     expect(kelasLabel(item({ kelas_nama: null }))).toBe("-");
   });
 });
+
+describe("summarizeRekapKasir — per petugas", () => {
+  it("mengelompokkan per petugas, urut nama", () => {
+    const summary = summarizeRekapKasir([
+      item({ id: "1", petugas_nama: "Fitri", jumlah: 100 }),
+      item({ id: "2", petugas_nama: "Ahmad", jumlah: 200 }),
+      item({ id: "3", petugas_nama: "Fitri", jumlah: 300 }),
+    ]);
+    expect(summary.perPetugas).toEqual([
+      { nama: "Ahmad", count: 1, total: 200 },
+      { nama: "Fitri", count: 2, total: 400 },
+    ]);
+  });
+
+  it("petugas kosong ditulis tanda strip", () => {
+    expect(summarizeRekapKasir([item({ id: "1" })]).perPetugas).toEqual([{ nama: "-", count: 1, total: 450000 }]);
+  });
+});
