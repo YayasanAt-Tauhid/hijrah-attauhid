@@ -11,12 +11,12 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "parent
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) =>
-    queryKey[0] === "portal-anak-nilai"
+    queryKey[0] === "portal-anak-kelas"
       ? { data: mocks.anak }
       : { data: mocks.nilai[queryKey[1]] ?? [], isLoading: false },
 }));
 
-const anak = (id: string, nama: string) => ({ siswa_id: id, siswa: { id, nama, nis: "1" } });
+const anak = (id: string, nama: string) => ({ id, nama, nis: "1", kelas: null });
 const nilai = (id: string, mapel: string, jenis: string, angka: number | null, ket: string | null, ta: string, sem: string) => ({
   id, nilai: angka, jenis_ujian: jenis, keterangan: ket,
   mapel: { nama: mapel }, tahun_ajaran: { nama: ta }, semester: { nama: sem },

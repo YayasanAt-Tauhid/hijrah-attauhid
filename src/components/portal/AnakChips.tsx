@@ -1,9 +1,11 @@
 import { cn } from "@/lib/utils";
-import { inisialNama } from "@/lib/portalAnak";
+import { inisialNama, labelKelas } from "@/lib/portalAnak";
 
 export interface AnakPilihan {
   id: string;
   nama: string;
+  /** Nama kelas aktif (mis. "7A"); ditampilkan di samping nama bila ada. */
+  kelas?: string | null;
 }
 
 interface AnakChipsProps {
@@ -26,7 +28,7 @@ export function AnakChips({ anak, selectedId, onSelect }: AnakChipsProps) {
             type="button"
             aria-pressed={aktif}
             onClick={() => onSelect(item.id)}
-            title={item.nama}
+            title={item.kelas ? `${item.nama} · ${item.kelas}` : item.nama}
             className={cn(
               "flex min-h-11 max-w-full items-center gap-2 rounded-full border py-0 pl-1.5 pr-3.5 text-sm font-bold transition-colors",
               aktif
@@ -44,6 +46,11 @@ export function AnakChips({ anak, selectedId, onSelect }: AnakChipsProps) {
               {inisialNama(item.nama)}
             </span>
             <span className="max-w-[10rem] truncate">{item.nama}</span>
+            {item.kelas && (
+              <span className={cn("shrink-0 font-semibold", aktif ? "text-white/85" : "text-muted-foreground")}>
+                · {item.kelas}
+              </span>
+            )}
           </button>
         );
       })}
@@ -52,7 +59,7 @@ export function AnakChips({ anak, selectedId, onSelect }: AnakChipsProps) {
 }
 
 // Penanda anak saat akun hanya punya satu anak (tidak perlu memilih).
-export function AnakInfo({ nama, nis }: { nama: string; nis?: string | null }) {
+export function AnakInfo({ nama, nis, kelas }: { nama: string; nis?: string | null; kelas?: string | null }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-sm">
       <span
@@ -63,7 +70,7 @@ export function AnakInfo({ nama, nis }: { nama: string; nis?: string | null }) {
       </span>
       <div className="min-w-0">
         <p className="break-words text-base font-bold leading-snug">{nama}</p>
-        <p className="text-xs text-muted-foreground">NIS {nis || "-"}</p>
+        <p className="text-xs text-muted-foreground">NIS {nis || "-"}{kelas ? ` · ${labelKelas(kelas)}` : ""}</p>
       </div>
     </div>
   );

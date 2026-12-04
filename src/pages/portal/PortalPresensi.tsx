@@ -1,5 +1,4 @@
 import { useState, useMemo } from "react";
-import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,6 +7,7 @@ import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { PortalHero } from "@/components/portal/PortalHero";
 import { AnakChips, AnakInfo } from "@/components/portal/AnakChips";
+import { usePortalAnak } from "@/hooks/usePortalAnak";
 import { ringkasPresensi, type PresensiStatus } from "@/lib/portalAkademik";
 import { cn } from "@/lib/utils";
 
@@ -27,23 +27,12 @@ const kartu = "rounded-[1.125rem] border bg-card shadow-sm";
 const KELILING = 2 * Math.PI * 42;
 
 export default function PortalPresensi() {
-  const { user } = useAuth();
   const [selectedSiswa, setSelectedSiswa] = useState("");
 
-  const { data: anakList = [] } = useQuery({
-    queryKey: ["portal-anak-presensi", user?.id],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("ortu_siswa")
-        .select("siswa_id, siswa:siswa_id (id, nama, nis)")
-        .eq("user_id", user!.id);
-      return data || [];
-    },
-    enabled: !!user,
-  });
+  const { data: anakList = [] } = usePortalAnak();
 
   // Auto-select first child
-  const effectiveSiswa = selectedSiswa || anakList[0]?.siswa_id || "";
+  const effectiveSiswa = selectedSiswa || anakList[0]?.id || "";
 
   const { data: presensi = [], isLoading } = useQuery({
     queryKey: ["portal-presensi", effectiveSiswa],
@@ -61,9 +50,8 @@ export default function PortalPresensi() {
 
   const { counts, total, persenHadir } = useMemo(() => ringkasPresensi(presensi), [presensi]);
 
-  const selectedAnak = anakList.find((a: any) => a.siswa_id === effectiveSiswa);
-  const siswaInfo = selectedAnak?.siswa as any;
-  const pilihanAnak = anakList.map((a: any) => ({ id: a.siswa_id, nama: a.siswa?.nama ?? "-" }));
+  const siswaInfo = anakList.find((a) => a.id === effectiveSiswa);
+  const pilihanAnak = anakList;
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 animate-fade-in">
@@ -76,7 +64,7 @@ export default function PortalPresensi() {
       {anakList.length > 1 ? (
         <AnakChips anak={pilihanAnak} selectedId={effectiveSiswa} onSelect={setSelectedSiswa} />
       ) : (
-        siswaInfo && <AnakInfo nama={siswaInfo.nama} nis={siswaInfo.nis} />
+        siswaInfo && <AnakInfo nama={siswaInfo.nama} nis={siswaInfo.nis} kelas={siswaInfo.kelas} />
       )}
 
       {/* Ringkasan */}

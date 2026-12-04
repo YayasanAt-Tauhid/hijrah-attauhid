@@ -27,3 +27,31 @@ export function labelHubungan(hubungan: string | null | undefined): string {
   if (nilai === "ortu") return "Orang tua";
   return nilai.charAt(0).toUpperCase() + nilai.slice(1);
 }
+
+export interface PortalAnak {
+  id: string;
+  nama: string;
+  nis: string | null;
+  /** Nama kelas aktif, atau null bila belum ada. */
+  kelas: string | null;
+}
+
+export interface BarisPortalAnak {
+  siswa: {
+    id: string; nama: string | null; nis: string | null;
+    kelas_siswa?: Array<{ aktif: boolean | null; kelas: { nama: string | null } | null }> | null;
+  } | null;
+}
+
+export function petaPortalAnak(rows: readonly BarisPortalAnak[]): PortalAnak[] {
+  return rows
+    .map((r) => r.siswa)
+    .filter((s): s is NonNullable<BarisPortalAnak["siswa"]> => !!s)
+    .map((s) => ({
+      id: s.id,
+      nama: s.nama?.trim() || "-",
+      nis: s.nis ?? null,
+      kelas: s.kelas_siswa?.find((k) => k.aktif)?.kelas?.nama?.trim() || null,
+    }));
+}
+

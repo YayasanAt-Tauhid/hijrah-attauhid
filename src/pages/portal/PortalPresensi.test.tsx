@@ -14,12 +14,12 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => {
     mocks.queries.push(queryKey);
-    if (queryKey[0] === "portal-anak-presensi") return { data: mocks.anak };
+    if (queryKey[0] === "portal-anak-kelas") return { data: mocks.anak };
     return { data: mocks.presensi[queryKey[1]] ?? [], isLoading: mocks.loading };
   },
 }));
 
-const anak = (id: string, nama: string) => ({ siswa_id: id, siswa: { id, nama, nis: "1" } });
+const anak = (id: string, nama: string) => ({ id, nama, nis: "1", kelas: null });
 const baris = (id: string, status: string, tanggal: string, keterangan: string | null = null) => ({
   id, status, tanggal, keterangan,
 });
