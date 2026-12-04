@@ -530,13 +530,14 @@ export const laundryCheckout = createServerFn({ method: "POST" })
     return { order_id: orderId, snap_token: body.token, redirect_url: redirect, amount };
   });
 
-/** Akun berperan laundry_mitra, untuk dihubungkan ke data mitra. */
+/** Akun berperan laundry_mitra (utama atau tambahan), untuk dihubungkan ke data mitra. */
 export const laundryMitraUsers = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }): Promise<Array<{ id: string; email: string | null }>> => {
     const admin = createAdminClient();
     await requireRole(admin, requireContext(context).userId, LAUNDRY_MANAGERS);
-    const { data, error } = await admin.from("users_profile").select("id, email").eq("role", "laundry_mitra").order("email");
+    const { data, error } = await admin.from("users_profile").select("id, email")
+      .or("role.eq.laundry_mitra,peran_tambahan.cs.{laundry_mitra}").order("email");
     if (error) throw new Error(error.message);
     return data ?? [];
   });

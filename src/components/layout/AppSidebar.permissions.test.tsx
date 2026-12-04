@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { DEFAULT_ROLE_PERMISSIONS } from "@/lib/permissions";
 
-const state = vi.hoisted(() => ({ role: "kasir" as string, granted: new Set<string>(), count: vi.fn(), path: "/keuangan" }));
+const state = vi.hoisted(() => ({ role: "kasir" as string, extraRoles: [] as string[], granted: new Set<string>(), count: vi.fn(), path: "/keuangan" }));
 vi.mock("@/server/pembatalanPembayaran", () => ({ countPengajuanPembatalanMenunggu: state.count }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ role: state.role, can: (key: string) => state.role === "admin" || state.granted.has(key) }),
+  useAuth: () => ({ role: state.role, extraRoles: state.extraRoles, can: (key: string) => state.role === "admin" || state.granted.has(key) }),
 }));
 vi.mock("@/lib/router-compat", () => ({ useLocation: () => ({ pathname: state.path }) }));
 vi.mock("@/components/NavLink", () => ({ NavLink: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a> }));
@@ -33,7 +33,7 @@ function as(role: string, granted: readonly string[]) {
   );
 }
 afterEach(cleanup);
-beforeEach(() => { state.path = "/keuangan"; state.count.mockReset(); state.count.mockResolvedValue({ count: 0 }); });
+beforeEach(() => { state.path = "/keuangan"; state.extraRoles = []; state.count.mockReset(); state.count.mockResolvedValue({ count: 0 }); });
 
 describe("AppSidebar: menu Keuangan menurut izin", () => {
   it("kasir bawaan hanya melihat transaksi harian dan laporan/rekap", () => {
@@ -120,5 +120,22 @@ describe("AppSidebar: menu Keuangan menurut izin", () => {
     as("sekretaris_yayasan", DEFAULT_ROLE_PERMISSIONS.sekretaris_yayasan);
     expect(screen.queryByText("Persetujuan Pembatalan")).not.toBeInTheDocument();
     expect(await screen.findByLabelText("2 pengajuan menunggu")).toBeInTheDocument();
+  });
+});
+
+describe("AppSidebar: peran tambahan", () => {
+  it("kasir sekolah dengan peran tambahan Kasir Laundry melihat menu Laundry", () => {
+    state.path = "/laundry";
+    state.extraRoles = ["laundry_kasir"];
+    as("kasir", DEFAULT_ROLE_PERMISSIONS.kasir);
+    expect(screen.getByText("Laundry")).toBeInTheDocument();
+    expect(screen.getByText("Saldo Wadiah")).toBeInTheDocument();
+    expect(screen.queryByText("Setoran Mitra")).not.toBeInTheDocument();
+    expect(screen.getByText("Keuangan")).toBeInTheDocument();
+  });
+
+  it("tanpa peran tambahan, kasir tidak melihat menu Laundry", () => {
+    as("kasir", DEFAULT_ROLE_PERMISSIONS.kasir);
+    expect(screen.queryByText("Laundry")).not.toBeInTheDocument();
   });
 });

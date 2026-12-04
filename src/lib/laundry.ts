@@ -12,6 +12,24 @@ export function isLaundryOnlyRole(role: Peran): role is LaundryRole {
   return !!role && (LAUNDRY_ROLES as readonly string[]).includes(role);
 }
 
+/** Peran tambahan yang boleh dipasang pada akun (unit usaha). Urutan = prioritas. */
+export const EXTRA_ROLE_OPTIONS = [
+  { value: "laundry_kasir", label: "Kasir Laundry" },
+  { value: "laundry_petugas", label: "Petugas Laundry" },
+  { value: "laundry_mitra", label: "Mitra Laundry" },
+] as const;
+
+/**
+ * Peran yang berlaku di modul Laundry: peran utama bila pengelola atau peran laundry,
+ * selain itu peran tambahan laundry dengan prioritas tertinggi. Sama dengan
+ * public.laundry_current_role() di basis data.
+ */
+export function effectiveLaundryRole(role: Peran, extraRoles: readonly string[] | null | undefined): string | null {
+  if (isLaundryManager(role) || isLaundryOnlyRole(role)) return role as string;
+  const extras = extraRoles ?? [];
+  return EXTRA_ROLE_OPTIONS.map((o) => o.value as string).find((r) => extras.includes(r)) ?? null;
+}
+
 export function isLaundryManager(role: Peran): boolean {
   return !!role && (LAUNDRY_MANAGER_ROLES as readonly string[]).includes(role);
 }

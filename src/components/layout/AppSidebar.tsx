@@ -384,7 +384,10 @@ export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const location = useLocation();
-  const { role, can } = useAuth();
+  const { role, extraRoles, can } = useAuth();
+  // Peran tambahan (unit usaha) ikut membuka menu yang mencantumkannya.
+  const userRoles = role ? [role, ...(extraRoles ?? [])] : [];
+  const hasAnyRole = (roles: readonly string[]) => userRoles.some((r) => roles.includes(r));
 
   // Peran yang bisa diatur admin (keuangan, kasir, bendahara, sekretaris) melihat
   // menu Keuangan menurut izinnya per alamat; peran lain memakai daftar peran lama.
@@ -397,12 +400,12 @@ export function AppSidebar() {
   const itemAllowed = (menuUrl: string, sub: SubMenuItem) =>
     permissionDriven && menuUrl === "/keuangan"
       ? keuanganItemAllowed(sub.url)
-      : !sub.roles || !role || sub.roles.includes(role);
+      : !sub.roles || !role || hasAnyRole(sub.roles);
   const groupAllowed = (menuUrl: string, group: SubGroup) =>
-    (permissionDriven && menuUrl === "/keuangan") || !group.roles || !role || group.roles.includes(role);
+    (permissionDriven && menuUrl === "/keuangan") || !group.roles || !role || hasAnyRole(group.roles);
 
   const visibleItems = menuItems.filter(
-    (item) => !role || item.roles.includes(role)
+    (item) => !role || hasAnyRole(item.roles)
   );
 
   return (

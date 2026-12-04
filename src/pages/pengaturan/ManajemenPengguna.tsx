@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
+import { EXTRA_ROLE_OPTIONS } from "@/lib/laundry";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -49,6 +51,7 @@ type UserRow = Record<string, unknown> & {
   id: string;
   email: string | null;
   role: string | null;
+  peran_tambahan: string[] | null;
   aktif: boolean | null;
   created_at: string | null;
   pegawai_id: string | null;
@@ -79,7 +82,7 @@ function UserManager() {
     setLoading(true);
     try {
       const [{ data: u, error: uErr }, { data: d, error: dErr }, { data: p, error: pErr }] = await Promise.all([
-        supabase.from("users_profile").select("id, email, role, aktif, created_at, pegawai_id, departemen_id, pegawai:pegawai_id(nama), departemen:departemen_id(kode, nama)").order("created_at", { ascending: false }),
+        supabase.from("users_profile").select("id, email, role, peran_tambahan, aktif, created_at, pegawai_id, departemen_id, pegawai:pegawai_id(nama), departemen:departemen_id(kode, nama)").order("created_at", { ascending: false }),
         supabase.from("departemen").select("id, kode, nama").eq("aktif", true).order("kode"),
         supabase.from("pegawai").select("id, nama").order("nama"),
       ]);
@@ -115,7 +118,14 @@ function UserManager() {
       render: (_val: unknown, row: UserRow) => {
         const r = row.role || "siswa";
         const label = ROLE_OPTIONS.find((o) => o.value === r)?.label || r;
-        return <Badge variant="outline" className={ROLE_COLORS[r] || ""}>{label}</Badge>;
+        const extras = (row.peran_tambahan ?? [])
+          .map((x) => EXTRA_ROLE_OPTIONS.find((o) => o.value === x)?.label || x);
+        return (
+          <div className="flex flex-wrap gap-1">
+            <Badge variant="outline" className={ROLE_COLORS[r] || ""}>{label}</Badge>
+            {extras.map((x) => <Badge key={x} variant="secondary" title="Peran tambahan">+ {x}</Badge>)}
+          </div>
+        );
       },
     },
     {
@@ -327,7 +337,10 @@ function DialogEditUser({ open, onOpenChange, user, departemenList, pegawaiList,
   const [deptId, setDeptId] = useState(user.departemen_id || "__none");
   const [pegId, setPegId] = useState(user.pegawai_id || "__none");
   const [aktif, setAktif] = useState(user.aktif ?? true);
+  const [extraRoles, setExtraRoles] = useState<string[]>(user.peran_tambahan ?? []);
   const [saving, setSaving] = useState(false);
+  const toggleExtra = (value: string, on: boolean) =>
+    setExtraRoles((prev) => (on ? [...prev, value] : prev.filter((x) => x !== value)));
 
   const handleSave = async () => {
     setSaving(true);
@@ -335,6 +348,7 @@ function DialogEditUser({ open, onOpenChange, user, departemenList, pegawaiList,
       role: userRole,
       departemen_id: deptId === "__none" ? null : deptId,
       pegawai_id: pegId === "__none" ? null : pegId,
+      peran_tambahan: extraRoles.filter((x) => x !== userRole),
       aktif,
     }).eq("id", user.id);
 
@@ -390,6 +404,23 @@ function DialogEditUser({ open, onOpenChange, user, departemenList, pegawaiList,
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Peran tambahan (unit usaha)</Label>
+            <p className="text-xs text-muted-foreground">
+              Untuk orang yang juga menjaga unit usaha, mis. Kasir sekolah yang juga Kasir Laundry. Tidak perlu akun kedua.
+            </p>
+            <div className="flex flex-col gap-2 pt-1">
+              {EXTRA_ROLE_OPTIONS.filter((o) => o.value !== userRole).map((o) => (
+                <label key={o.value} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={extraRoles.includes(o.value)}
+                    onCheckedChange={(v) => toggleExtra(o.value, v === true)}
+                  />
+                  {o.label}
+                </label>
+              ))}
+            </div>
           </div>
           <div className="flex items-center gap-3">
             <Switch checked={aktif} onCheckedChange={setAktif} />

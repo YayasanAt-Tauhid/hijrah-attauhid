@@ -12,6 +12,8 @@ interface AuthState {
   session: Session | null;
   role: UserRole | null;
   departemenId: string | null;
+  /** Peran tambahan akun (unit usaha, mis. laundry_kasir), di samping peran utama. */
+  extraRoles: readonly string[];
   isLoading: boolean;
   authError: string | null;
 }
@@ -28,7 +30,7 @@ interface AuthContextType extends AuthState {
   changePassword: (newPassword: string) => Promise<{ error: string | null }>;
 }
 const emptyState: AuthState = {
-  user: null, session: null, role: null, departemenId: null, isLoading: false, authError: null,
+  user: null, session: null, role: null, departemenId: null, extraRoles: [], isLoading: false, authError: null,
 };
 const connectionError = "Akun belum berhasil diperiksa. Periksa koneksi internet lalu coba lagi.";
 const missingRoleError = "Akses akun belum tersedia. Silakan coba lagi atau hubungi admin sekolah.";
@@ -62,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: nextSession.user,
         role: previous.user?.id === nextSession.user.id ? previous.role : null,
         departemenId: previous.user?.id === nextSession.user.id ? previous.departemenId : null,
+        extraRoles: previous.user?.id === nextSession.user.id ? previous.extraRoles : [],
         // Revalidation of the same verified account must not unmount open forms.
         isLoading: previous.isLoading || previous.user?.id !== nextSession.user.id || !previous.role || !!previous.authError,
         authError: null,
@@ -70,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const promise = (async (): Promise<SignInResult> => {
       try {
         const { data, error } = await withAuthTimeout(
-          supabase.from("users_profile").select("role, departemen_id")
+          supabase.from("users_profile").select("role, departemen_id, peran_tambahan")
             .eq("id", nextSession.user.id).abortSignal(controller.signal).maybeSingle(),
           () => controller.abort(),
         );
@@ -82,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setState({
           session: nextSession, user: nextSession.user,
           role: nextRole, departemenId: data?.departemen_id || null,
+          extraRoles: data?.peran_tambahan ?? [],
           isLoading: false, authError: null,
         });
         // Missing profiles remain distinguishable from network failures:
@@ -91,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (active.current && revision.current === requestRevision) {
           setState({
             session: nextSession, user: nextSession.user, role: null,
-            departemenId: null, isLoading: false, authError: connectionError,
+            departemenId: null, extraRoles: [], isLoading: false, authError: connectionError,
           });
         }
         return { error: connectionError };
@@ -110,7 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const requestRevision = ++revision.current;
     profileRequest.current?.abort();
     pending.current = null;
-    if (active.current) setState(previous => ({ ...previous, role: null, departemenId: null, isLoading: true, authError: null }));
+    if (active.current) setState(previous => ({ ...previous, role: null, departemenId: null, extraRoles: [], isLoading: true, authError: null }));
     try {
       const { data, error } = await withAuthTimeout(supabase.auth.getSession());
       if (!active.current || revision.current !== requestRevision) return;
@@ -118,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await resolveSession(data.session);
     } catch {
       if (active.current && revision.current === requestRevision) {
-        setState(previous => ({ ...previous, role: null, departemenId: null, isLoading: false, authError: connectionError }));
+        setState(previous => ({ ...previous, role: null, departemenId: null, extraRoles: [], isLoading: false, authError: connectionError }));
       }
     }
   }, [resolveSession]);
