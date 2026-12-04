@@ -221,7 +221,7 @@ export default function BukuBesar() {
   const columns: DataTableColumn<any>[] = [
     { key: "tanggal", label: "Tanggal", className: "whitespace-nowrap", render: (v) => v ? format(new Date(v as string), "d MMM yyyy", { locale: idLocale }) : "-" },
     { key: "nomor", label: "No. Jurnal", render: (v, row) => (
-      <span className="whitespace-nowrap"><JurnalNomorTombol nomor={v as string} tipe={row.tipe} onLihat={setLihatNomor} /></span>
+      <span><JurnalNomorTombol nomor={v as string} tipe={row.tipe} onLihat={setLihatNomor} /></span>
     ) },
     { key: "lembaga", label: "Lembaga" },
     { key: "keterangan", label: "Keterangan", render: (v) => (
@@ -232,6 +232,8 @@ export default function BukuBesar() {
     { key: "kredit", label: "Kredit", className: "whitespace-nowrap text-right", render: (v) => Number(v) > 0 ? formatRupiah(Number(v)) : "-" },
     { key: "saldo", label: "Saldo", className: "whitespace-nowrap text-right", render: (v) => formatRupiah(Math.round(Number(v))) },
   ];
+  // Rapatkan jarak antarkolom agar keterangan mendapat ruang lebih (tabel ini 7 kolom).
+  for (const c of columns) c.className = cn("px-2 sm:px-2", c.className);
 
   const jenisLabel: Record<string, string> = { aset: "Aset", liabilitas: "Liabilitas", ekuitas: "Ekuitas", pendapatan: "Pendapatan", beban: "Beban" };
 
