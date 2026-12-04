@@ -115,7 +115,7 @@ export default function LaundryWadiah() {
                         {t.notes && <div className="text-xs text-muted-foreground">{t.notes}</div>}
                         {t.reversed && <div className="text-xs text-red-700">Sudah dibatalkan</div>}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{["payment", "reversal"].includes(t.transaction_type) ? "-" : ""}{formatRupiah(t.amount)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{t.balance_after < t.balance_before ? "-" : ""}{formatRupiah(Math.abs(t.balance_after - t.balance_before))}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatRupiah(t.balance_after)}</TableCell>
                       <TableCell>
                         {isLaundryManager(role) && t.transaction_type === "deposit" && !t.reversed && (
