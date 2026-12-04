@@ -53,7 +53,13 @@ SELECT o.id, o.id, sm.siswa_id, o.student_id, o.partner_id, NULL, o.category, o.
   o.approved_at, o.rejection_reason, o.paid_at,
   CASE o.payment_method WHEN 'cash' THEN 'tunai' WHEN 'bank_transfer' THEN 'transfer' ELSE o.payment_method END,
   o.paid_amount, o.change_amount, o.rounding_applied,
-  COALESCE(o.wadiah_used, 0), round(COALESCE(o.admin_fee, 0))::int,
+  -- wadiah_used lama tidak andal untuk bayar gabungan (tercatat total gabungan di tiap order):
+  -- order lunas memakai jumlah transaksi Wadiah "payment" per order, dibatasi nilai order.
+  CASE WHEN o.status IN ('DIBAYAR','SELESAI')
+       THEN LEAST(o.total_price, COALESCE((SELECT sum(t.amount) FROM laundry_lama.wadiah_transactions t
+                                           WHERE t.order_id = o.id AND t.transaction_type = 'payment'), 0))
+       ELSE LEAST(o.total_price, COALESCE(o.wadiah_used, 0)) END,
+  round(COALESCE(o.admin_fee, 0))::int,
   CASE WHEN o.status IN ('DIBAYAR','SELESAI') THEN o.midtrans_order_id END,
   o.created_at, COALESCE(o.updated_at, o.created_at)
 FROM laundry_lama.laundry_orders o
