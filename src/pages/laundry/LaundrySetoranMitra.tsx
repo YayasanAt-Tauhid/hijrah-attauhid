@@ -48,14 +48,14 @@ export default function LaundrySetoranMitra() {
       <div>
         <h1 className="text-2xl font-bold text-foreground">Setoran Bagi Hasil Mitra</h1>
         <p className="text-sm text-muted-foreground">
-          Bagian mitra dari order yang sudah dibayar orang tua. Setiap order hanya bisa disetor sekali; jurnal beban mitra dibuat otomatis.
+          Bagian mitra dari order yang sudah disetujui mitra, dihitung per tanggal laundry tanpa menunggu orang tua membayar. Setiap order hanya bisa disetor sekali; jurnal beban mitra dibuat otomatis.
         </p>
       </div>
 
       <Card>
         <CardContent className="flex flex-wrap items-end gap-3 pt-6">
           <div className="space-y-1">
-            <Label htmlFor="sampai">Order lunas sampai tanggal laundry</Label>
+            <Label htmlFor="sampai">Order disetujui sampai tanggal laundry</Label>
             <Input id="sampai" type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
           </div>
         </CardContent>
@@ -101,7 +101,7 @@ export default function LaundrySetoranMitra() {
         <DialogContent>
           <DialogHeader><DialogTitle>Catat setoran ke {target?.name}</DialogTitle></DialogHeader>
           <div className="space-y-3 text-sm">
-            <p>{target?.unsettled_count} order lunas sampai {tgl(periodEnd)}, bagian mitra <b>{formatRupiah(target?.unsettled_share)}</b>.</p>
+            <p>{target?.unsettled_count} order disetujui sampai {tgl(periodEnd)}, bagian mitra <b>{formatRupiah(target?.unsettled_share)}</b>.</p>
             <div className="space-y-1">
               <Label htmlFor="bayar">Tanggal dibayar ke mitra</Label>
               <Input id="bayar" type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />

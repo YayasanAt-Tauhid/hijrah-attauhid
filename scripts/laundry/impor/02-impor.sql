@@ -1,14 +1,18 @@
 -- Impor data aplikasi Laundry lama dari skema laundry_lama ke tabel laundry_* Hijrah.
 -- Jalankan sekali, setelah migrasi 20261204090000_modul_laundry.sql dan salin-dari-laundry-lama.sh:
---   psql ... -v ON_ERROR_STOP=1 -v disetor_sampai=2026-11-30 -f 02-impor.sql
--- disetor_sampai: order lunas dengan tanggal laundry s.d. tanggal ini dianggap SUDAH dibayarkan
--- ke mitra di luar aplikasi (bendahara membayar mingguan manual). Pastikan dengan bendahara.
+--   lewat impor.sh (variabel psql):
+--   disetor          JSON {"<id mitra>":"YYYY-MM-DD", ...}: order disetujui mitra itu dengan tanggal
+--                    laundry s.d. tanggal tsb SUDAH dibayarkan ke mitra di luar aplikasi (manual bendahara).
+--   disetor_lainnya  tanggal yang sama untuk mitra yang tidak disebut di JSON.
+--   disetor_dibayar  tanggal pembayaran terakhir ke mitra (dicatat sebagai tanggal setoran lama).
 -- Semua dalam satu transaksi; diakhiri ringkasan rekonsiliasi (03-rekonsiliasi.sql).
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL lock_timeout = '10s';
 SELECT set_config('laundry.bypass', 'on', true);
-SELECT set_config('laundry.disetor_sampai', :'disetor_sampai', true);
+SELECT set_config('laundry.disetor', :'disetor', true);
+SELECT set_config('laundry.disetor_lainnya', :'disetor_lainnya', true);
+SELECT set_config('laundry.disetor_dibayar', :'disetor_dibayar', true);
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM public.laundry_orders WHERE legacy_id IS NOT NULL)
@@ -105,26 +109,29 @@ ON CONFLICT (order_id) DO NOTHING;
 --     Aplikasi lama menyetor bagian mitra sejak order disetujui (bukan sejak dibayar orang tua),
 --     jadi order yang belum dibayar pun ikut, agar tidak dibayar dua kali ke mitra. Satu baris per mitra.
 CREATE TEMP TABLE _setor_lama ON COMMIT DROP AS
-SELECT o.partner_id, o.id AS order_id, o.vendor_share, o.laundry_date
+SELECT o.partner_id, o.id AS order_id, o.vendor_share, o.laundry_date, c.sampai
 FROM public.laundry_orders o
+CROSS JOIN LATERAL (SELECT COALESCE((current_setting('laundry.disetor')::jsonb ->> o.partner_id::text)::date,
+                                    current_setting('laundry.disetor_lainnya')::date) AS sampai) c
 WHERE o.legacy_id IS NOT NULL AND o.status IN ('DIBAYAR','SELESAI','DISETUJUI_MITRA')
-  AND o.laundry_date <= current_setting('laundry.disetor_sampai')::date
+  AND o.laundry_date <= c.sampai
   AND NOT EXISTS (SELECT 1 FROM public.laundry_partner_settlement_lines l WHERE l.order_id = o.id);
 
-INSERT INTO public.laundry_partner_settlements (partner_id, period_start, period_end, order_count,
-  vendor_share_total, adjustment, amount_paid, paid_on, notes, is_legacy)
-SELECT partner_id, min(laundry_date), current_setting('laundry.disetor_sampai')::date, count(*),
-  sum(vendor_share), 0, sum(vendor_share), current_setting('laundry.disetor_sampai')::date,
-  'Dibayar di luar aplikasi lama (jurnal manual bendahara), dicatat saat pindah ke Hijrah', true
+CREATE TEMP TABLE _setor_lama_kepala ON COMMIT DROP AS
+SELECT gen_random_uuid() AS id, partner_id, min(laundry_date) AS mulai, max(sampai) AS sampai,
+       count(*) AS n, sum(vendor_share) AS total
 FROM _setor_lama GROUP BY partner_id;
 
+INSERT INTO public.laundry_partner_settlements (id, partner_id, period_start, period_end, order_count,
+  vendor_share_total, adjustment, amount_paid, paid_on, notes, is_legacy)
+SELECT id, partner_id, mulai, sampai, n, total, 0, total,
+  LEAST(current_setting('laundry.disetor_dibayar')::date, now()::date),
+  'Dibayar di luar aplikasi lama (jurnal manual bendahara), dicatat saat pindah ke Hijrah', true
+FROM _setor_lama_kepala;
+
 INSERT INTO public.laundry_partner_settlement_lines (settlement_id, order_id, vendor_share)
-SELECT s.id, x.order_id, x.vendor_share
-FROM _setor_lama x
-JOIN public.laundry_partner_settlements s
-  ON s.partner_id = x.partner_id AND s.is_legacy
- AND s.period_end = current_setting('laundry.disetor_sampai')::date
- AND s.notes LIKE 'Dibayar di luar aplikasi lama%';
+SELECT k.id, x.order_id, x.vendor_share
+FROM _setor_lama x JOIN _setor_lama_kepala k ON k.partner_id = x.partner_id;
 
 SELECT set_config('laundry.bypass', 'off', true);
 

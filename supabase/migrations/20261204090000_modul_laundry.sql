@@ -353,6 +353,12 @@ BEGIN
        OR NEW.student_id IS DISTINCT FROM OLD.student_id THEN
       RAISE EXCEPTION 'Perubahan status atau pembayaran order harus lewat menu Laundry';
     END IF;
+    -- Bagian mitra order yang sudah disetor tidak boleh berubah.
+    IF (NEW.category IS DISTINCT FROM OLD.category OR NEW.weight_kg IS DISTINCT FROM OLD.weight_kg
+        OR NEW.item_count IS DISTINCT FROM OLD.item_count OR NEW.partner_id IS DISTINCT FROM OLD.partner_id)
+       AND EXISTS (SELECT 1 FROM public.laundry_partner_settlement_lines l WHERE l.order_id = OLD.id) THEN
+      RAISE EXCEPTION 'Order sudah disetor ke mitra; koreksi lewat penyesuaian setoran';
+    END IF;
   END IF;
 
   IF TG_OP = 'INSERT' AND NOT v_bypass THEN
@@ -486,9 +492,10 @@ BEGIN
     cancelled_at = now(), cancel_reason = btrim(p_reason)
   WHERE id = p_order_id
     AND status IN ('DRAFT','MENUNGGU_APPROVAL_MITRA','DITOLAK_MITRA','DISETUJUI_MITRA','MENUNGGU_PEMBAYARAN')
-    AND wadiah_used = 0 AND midtrans_order_id IS NULL;
+    AND wadiah_used = 0 AND midtrans_order_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM public.laundry_partner_settlement_lines l WHERE l.order_id = p_order_id);
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Order tidak bisa dibatalkan (sudah dibayar, sedang dibayar online, atau tidak ditemukan)';
+    RAISE EXCEPTION 'Order tidak bisa dibatalkan (sudah dibayar, sedang dibayar online, sudah disetor ke mitra, atau tidak ditemukan)';
   END IF;
   PERFORM set_config('laundry.bypass', 'off', true);
 END $$;
@@ -882,10 +889,10 @@ BEGIN
 
   SELECT count(*), COALESCE(sum(o.vendor_share), 0), min(o.laundry_date) INTO v_count, v_share, v_start
   FROM public.laundry_orders o
-  WHERE o.partner_id = p_partner_id AND o.status IN ('DIBAYAR','SELESAI')
+  WHERE o.partner_id = p_partner_id AND o.status IN ('DISETUJUI_MITRA','MENUNGGU_PEMBAYARAN','DIBAYAR','SELESAI')
     AND o.laundry_date <= p_period_end
     AND NOT EXISTS (SELECT 1 FROM public.laundry_partner_settlement_lines l WHERE l.order_id = o.id);
-  IF v_count = 0 THEN RAISE EXCEPTION 'Tidak ada order lunas yang belum disetor sampai tanggal itu'; END IF;
+  IF v_count = 0 THEN RAISE EXCEPTION 'Tidak ada order disetujui yang belum disetor sampai tanggal itu'; END IF;
   IF v_share + COALESCE(p_adjustment, 0) < 0 THEN RAISE EXCEPTION 'Penyesuaian terlalu besar'; END IF;
   IF COALESCE(p_adjustment, 0) <> 0 AND COALESCE(btrim(p_notes), '') = '' THEN
     RAISE EXCEPTION 'Catatan wajib diisi bila ada penyesuaian';
@@ -906,7 +913,7 @@ BEGIN
 
   INSERT INTO public.laundry_partner_settlement_lines (settlement_id, order_id, vendor_share)
   SELECT v_id, o.id, o.vendor_share FROM public.laundry_orders o
-  WHERE o.partner_id = p_partner_id AND o.status IN ('DIBAYAR','SELESAI') AND o.laundry_date <= p_period_end
+  WHERE o.partner_id = p_partner_id AND o.status IN ('DISETUJUI_MITRA','MENUNGGU_PEMBAYARAN','DIBAYAR','SELESAI') AND o.laundry_date <= p_period_end
     AND NOT EXISTS (SELECT 1 FROM public.laundry_partner_settlement_lines l WHERE l.order_id = o.id);
 
   RETURN jsonb_build_object('settlement_id', v_id, 'order_count', v_count, 'amount_paid', v_share + COALESCE(p_adjustment,0), 'jurnal_id', v_jurnal);

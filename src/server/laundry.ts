@@ -335,11 +335,11 @@ export const laundryPartnerSettlements = createServerFn({ method: "POST" })
     const { data: partners } = await admin.from("laundry_partners").select("id, name").order("name");
     const out: PartnerSettlementSummary[] = [];
     for (const p of partners ?? []) {
-      // Order lunas yang belum masuk setoran mana pun.
+      // Order disetujui mitra (lunas maupun belum dibayar orang tua) yang belum masuk setoran.
       const rows: Array<{ id: string; vendor_share: number; laundry_date: string }> = [];
       for (let page = 0; ; page++) {
         let q = admin.from("laundry_orders").select("id, vendor_share, laundry_date")
-          .eq("partner_id", p.id).in("status", ["DIBAYAR", "SELESAI"]);
+          .eq("partner_id", p.id).in("status", ["DISETUJUI_MITRA", "MENUNGGU_PEMBAYARAN", "DIBAYAR", "SELESAI"]);
         if (data?.periodEnd) q = q.lte("laundry_date", data.periodEnd);
         const { data: chunk, error } = await q.order("id").range(page * 1000, page * 1000 + 999);
         if (error) throw new Error(error.message);
