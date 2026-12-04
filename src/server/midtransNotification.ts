@@ -12,6 +12,7 @@
 import { createAdminClient, readEnv } from "@/server/supabase";
 import { kirimPushKeOrtu } from "@/server/push";
 import { isUangPangkalPaymentName } from "@/lib/installment";
+import { processLaundryNotification } from "@/server/laundryMidtrans";
 
 async function sha512(str: string): Promise<string> {
   const data = new TextEncoder().encode(str);
@@ -147,6 +148,12 @@ export async function handleNotification(request: Request): Promise<Response> {
     // sehingga worker membalas 5xx mentah — dan notifikasi milik aplikasi lain
     // pun ikut gagal, padahal seharusnya cukup dibalas "Ignored" di atas.
     const admin = createAdminClient();
+
+    // 1b. Pembayaran Laundry (HAT-LDR-...) punya sesi dan jurnal sendiri.
+    if (order_id.startsWith("HAT-LDR-")) {
+      const hasil = await processLaundryNotification(admin, notification);
+      return Response.json(hasil.body, { status: hasil.status });
+    }
 
     // 2. Ambil transaksi.
     //    `maybeSingle()` (bukan `single()`) supaya "tidak ada baris" pulang

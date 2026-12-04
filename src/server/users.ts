@@ -17,6 +17,9 @@ const ALLOWED_ROLES = [
   "kasir",
   "pustakawan",
   "siswa",
+  "laundry_petugas",
+  "laundry_kasir",
+  "laundry_mitra",
 ];
 
 export interface CreateUserInput {

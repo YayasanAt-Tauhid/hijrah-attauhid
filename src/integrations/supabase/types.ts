@@ -4971,6 +4971,647 @@ export type Database = {
         }
         Relationships: []
       }
+      laundry_settings: {
+        Row: {
+          id: number
+          kiloan_yayasan_per_kg: number
+          kiloan_vendor_per_kg: number
+          non_kiloan_yayasan_percent: number
+          non_kiloan_vendor_percent: number
+          rounding_multiple: number
+          wadiah_enabled: boolean
+          parent_online_payment_enabled: boolean
+          departemen_id: string | null
+          journal_start_date: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: number
+          kiloan_yayasan_per_kg?: number
+          kiloan_vendor_per_kg?: number
+          non_kiloan_yayasan_percent?: number
+          non_kiloan_vendor_percent?: number
+          rounding_multiple?: number
+          wadiah_enabled?: boolean
+          parent_online_payment_enabled?: boolean
+          departemen_id?: string | null
+          journal_start_date?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: number
+          kiloan_yayasan_per_kg?: number
+          kiloan_vendor_per_kg?: number
+          non_kiloan_yayasan_percent?: number
+          non_kiloan_vendor_percent?: number
+          rounding_multiple?: number
+          wadiah_enabled?: boolean
+          parent_online_payment_enabled?: boolean
+          departemen_id?: string | null
+          journal_start_date?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "laundry_settings_departemen_id_fkey"
+            columns: ["departemen_id"]
+            isOneToOne: false
+            referencedRelation: "departemen"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      laundry_prices: {
+        Row: {
+          category: string
+          label: string
+          price_per_unit: number
+          unit_name: string
+          is_active: boolean
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          category: string
+          label: string
+          price_per_unit: number
+          unit_name: string
+          is_active?: boolean
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          category?: string
+          label?: string
+          price_per_unit?: number
+          unit_name?: string
+          is_active?: boolean
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+        ]
+      }
+      laundry_partners: {
+        Row: {
+          id: string
+          name: string
+          phone: string | null
+          address: string | null
+          is_active: boolean
+          user_id: string | null
+          legacy_id: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          phone?: string | null
+          address?: string | null
+          is_active?: boolean
+          user_id?: string | null
+          legacy_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          phone?: string | null
+          address?: string | null
+          is_active?: boolean
+          user_id?: string | null
+          legacy_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+        ]
+      }
+      laundry_student_map: {
+        Row: {
+          legacy_student_id: string
+          siswa_id: string | null
+          legacy_name: string
+          legacy_class: string | null
+          legacy_nik: string | null
+          match_method: string | null
+          matched_by: string | null
+          matched_at: string | null
+        }
+        Insert: {
+          legacy_student_id: string
+          siswa_id?: string | null
+          legacy_name: string
+          legacy_class?: string | null
+          legacy_nik?: string | null
+          match_method?: string | null
+          matched_by?: string | null
+          matched_at?: string | null
+        }
+        Update: {
+          legacy_student_id?: string
+          siswa_id?: string | null
+          legacy_name?: string
+          legacy_class?: string | null
+          legacy_nik?: string | null
+          match_method?: string | null
+          matched_by?: string | null
+          matched_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "laundry_student_map_siswa_id_fkey"
+            columns: ["siswa_id"]
+            isOneToOne: false
+            referencedRelation: "siswa"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      laundry_payments: {
+        Row: {
+          id: string
+          receipt_number: string
+          student_id: string
+          channel: string
+          method: string
+          total_bill: number
+          wadiah_used: number
+          rounding_discount: number
+          amount_due: number
+          cash_received: number
+          change_amount: number
+          change_to_wadiah: number
+          midtrans_order_id: string | null
+          payment_type: string | null
+          paid_at: string
+          cashier_id: string | null
+          jurnal_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          receipt_number: string
+          student_id: string
+          channel: string
+          method: string
+          total_bill: number
+          wadiah_used?: number
+          rounding_discount?: number
+          amount_due: number
+          cash_received?: number
+          change_amount?: number
+          change_to_wadiah?: number
+          midtrans_order_id?: string | null
+          payment_type?: string | null
+          paid_at?: string
+          cashier_id?: string | null
+          jurnal_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          receipt_number?: string
+          student_id?: string
+          channel?: string
+          method?: string
+          total_bill?: number
+          wadiah_used?: number
+          rounding_discount?: number
+          amount_due?: number
+          cash_received?: number
+          change_amount?: number
+          change_to_wadiah?: number
+          midtrans_order_id?: string | null
+          payment_type?: string | null
+          paid_at?: string
+          cashier_id?: string | null
+          jurnal_id?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "laundry_payments_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "siswa"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      laundry_orders: {
+        Row: {
+          id: string
+          student_id: string | null
+          legacy_student_id: string | null
+          partner_id: string
+          staff_id: string | null
+          category: string
+          weight_kg: number | null
+          item_count: number | null
+          price_per_unit: number
+          total_price: number
+          yayasan_share: number
+          vendor_share: number
+          laundry_date: string
+          notes: string | null
+          class_snapshot: string | null
+          status: string
+          approved_by: string | null
+          approved_at: string | null
+          rejection_reason: string | null
+          cancelled_by: string | null
+          cancelled_at: string | null
+          cancel_reason: string | null
+          payment_id: string | null
+          paid_at: string | null
+          paid_by: string | null
+          payment_method: string | null
+          paid_amount: number | null
+          change_amount: number | null
+          rounding_applied: number | null
+          wadiah_used: number
+          admin_fee: number
+          midtrans_order_id: string | null
+          legacy_id: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          student_id?: string | null
+          legacy_student_id?: string | null
+          partner_id: string
+          staff_id?: string | null
+          category: string
+          weight_kg?: number | null
+          item_count?: number | null
+          price_per_unit?: number
+          total_price?: number
+          yayasan_share?: number
+          vendor_share?: number
+          laundry_date?: string
+          notes?: string | null
+          class_snapshot?: string | null
+          status?: string
+          approved_by?: string | null
+          approved_at?: string | null
+          rejection_reason?: string | null
+          cancelled_by?: string | null
+          cancelled_at?: string | null
+          cancel_reason?: string | null
+          payment_id?: string | null
+          paid_at?: string | null
+          paid_by?: string | null
+          payment_method?: string | null
+          paid_amount?: number | null
+          change_amount?: number | null
+          rounding_applied?: number | null
+          wadiah_used?: number
+          admin_fee?: number
+          midtrans_order_id?: string | null
+          legacy_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          student_id?: string | null
+          legacy_student_id?: string | null
+          partner_id?: string
+          staff_id?: string | null
+          category?: string
+          weight_kg?: number | null
+          item_count?: number | null
+          price_per_unit?: number
+          total_price?: number
+          yayasan_share?: number
+          vendor_share?: number
+          laundry_date?: string
+          notes?: string | null
+          class_snapshot?: string | null
+          status?: string
+          approved_by?: string | null
+          approved_at?: string | null
+          rejection_reason?: string | null
+          cancelled_by?: string | null
+          cancelled_at?: string | null
+          cancel_reason?: string | null
+          payment_id?: string | null
+          paid_at?: string | null
+          paid_by?: string | null
+          payment_method?: string | null
+          paid_amount?: number | null
+          change_amount?: number | null
+          rounding_applied?: number | null
+          wadiah_used?: number
+          admin_fee?: number
+          midtrans_order_id?: string | null
+          legacy_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "laundry_orders_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "siswa"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "laundry_orders_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "laundry_partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "laundry_orders_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "laundry_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "laundry_orders_category_fkey"
+            columns: ["category"]
+            isOneToOne: false
+            referencedRelation: "laundry_prices"
+            referencedColumns: ["category"]
+          },
+        ]
+      }
+      laundry_wadiah_balances: {
+        Row: {
+          student_id: string
+          balance: number
+          total_deposited: number
+          total_used: number
+          total_sedekah: number
+          last_transaction_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          student_id: string
+          balance?: number
+          total_deposited?: number
+          total_used?: number
+          total_sedekah?: number
+          last_transaction_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          student_id?: string
+          balance?: number
+          total_deposited?: number
+          total_used?: number
+          total_sedekah?: number
+          last_transaction_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "laundry_wadiah_balances_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "siswa"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      laundry_wadiah_transactions: {
+        Row: {
+          id: string
+          student_id: string | null
+          legacy_student_id: string | null
+          transaction_type: string
+          amount: number
+          balance_before: number
+          balance_after: number
+          method: string | null
+          order_id: string | null
+          payment_id: string | null
+          reverses_id: string | null
+          notes: string | null
+          processed_by: string | null
+          jurnal_id: string | null
+          legacy_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          student_id?: string | null
+          legacy_student_id?: string | null
+          transaction_type: string
+          amount: number
+          balance_before: number
+          balance_after: number
+          method?: string | null
+          order_id?: string | null
+          payment_id?: string | null
+          reverses_id?: string | null
+          notes?: string | null
+          processed_by?: string | null
+          jurnal_id?: string | null
+          legacy_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          student_id?: string | null
+          legacy_student_id?: string | null
+          transaction_type?: string
+          amount?: number
+          balance_before?: number
+          balance_after?: number
+          method?: string | null
+          order_id?: string | null
+          payment_id?: string | null
+          reverses_id?: string | null
+          notes?: string | null
+          processed_by?: string | null
+          jurnal_id?: string | null
+          legacy_id?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "laundry_wadiah_transactions_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "siswa"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "laundry_wadiah_transactions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "laundry_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "laundry_wadiah_transactions_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "laundry_payments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      laundry_partner_settlements: {
+        Row: {
+          id: string
+          partner_id: string
+          period_start: string | null
+          period_end: string
+          order_count: number
+          vendor_share_total: number
+          adjustment: number
+          amount_paid: number
+          paid_on: string
+          notes: string | null
+          is_legacy: boolean
+          recorded_by: string | null
+          jurnal_id: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          partner_id: string
+          period_start?: string | null
+          period_end: string
+          order_count: number
+          vendor_share_total: number
+          adjustment?: number
+          amount_paid: number
+          paid_on: string
+          notes?: string | null
+          is_legacy?: boolean
+          recorded_by?: string | null
+          jurnal_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          partner_id?: string
+          period_start?: string | null
+          period_end?: string
+          order_count?: number
+          vendor_share_total?: number
+          adjustment?: number
+          amount_paid?: number
+          paid_on?: string
+          notes?: string | null
+          is_legacy?: boolean
+          recorded_by?: string | null
+          jurnal_id?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "laundry_partner_settlements_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "laundry_partners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      laundry_partner_settlement_lines: {
+        Row: {
+          settlement_id: string
+          order_id: string
+          vendor_share: number
+        }
+        Insert: {
+          settlement_id: string
+          order_id: string
+          vendor_share: number
+        }
+        Update: {
+          settlement_id?: string
+          order_id?: string
+          vendor_share?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "laundry_partner_settlement_lines_settlement_id_fkey"
+            columns: ["settlement_id"]
+            isOneToOne: false
+            referencedRelation: "laundry_partner_settlements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "laundry_partner_settlement_lines_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "laundry_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      laundry_midtrans_sessions: {
+        Row: {
+          order_id: string
+          user_id: string
+          student_id: string
+          laundry_order_ids: string[]
+          amount: number
+          status: string
+          snap_token: string | null
+          redirect_url: string | null
+          payment_id: string | null
+          last_notification: Json | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          order_id: string
+          user_id: string
+          student_id: string
+          laundry_order_ids: string[]
+          amount: number
+          status?: string
+          snap_token?: string | null
+          redirect_url?: string | null
+          payment_id?: string | null
+          last_notification?: Json | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          order_id?: string
+          user_id?: string
+          student_id?: string
+          laundry_order_ids?: string[]
+          amount?: number
+          status?: string
+          snap_token?: string | null
+          redirect_url?: string | null
+          payment_id?: string | null
+          last_notification?: Json | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "laundry_midtrans_sessions_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "siswa"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       harga_seragam_vendor: {
         Row: {
           id: string
@@ -6139,6 +6780,70 @@ export type Database = {
       }
     }
     Functions: {
+      laundry_current_role: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      laundry_is_manager: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      laundry_is_staff: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      laundry_is_cashier: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      laundry_review_orders: {
+        Args: { p_order_ids: string[]; p_approve: boolean; p_reason?: string | null }
+        Returns: number
+      }
+      laundry_resubmit_order: {
+        Args: { p_order_id: string }
+        Returns: undefined
+      }
+      laundry_cancel_order: {
+        Args: { p_order_id: string; p_reason: string }
+        Returns: undefined
+      }
+      laundry_wadiah_deposit: {
+        Args: { p_student_id: string; p_amount: number; p_method: string; p_notes?: string | null }
+        Returns: Json
+      }
+      laundry_wadiah_reverse_deposit: {
+        Args: { p_transaction_id: string; p_reason: string }
+        Returns: Json
+      }
+      laundry_cashier_pay: {
+        Args: { p_order_ids: string[]; p_method: string; p_cash_received: number; p_wadiah_use?: number; p_round_down?: boolean; p_change_to_wadiah?: boolean }
+        Returns: Json
+      }
+      laundry_parent_pay_with_wadiah: {
+        Args: { p_order_ids: string[] }
+        Returns: Json
+      }
+      laundry_record_partner_settlement: {
+        Args: { p_partner_id: string; p_period_end: string; p_paid_on: string; p_adjustment?: number; p_notes?: string | null }
+        Returns: Json
+      }
+      laundry_map_legacy_student: {
+        Args: { p_legacy_student_id: string; p_siswa_id: string }
+        Returns: Json
+      }
+      laundry_open_midtrans_session: {
+        Args: { p_user_id: string; p_order_ids: string[]; p_order_id: string }
+        Returns: Json
+      }
+      laundry_settle_midtrans: {
+        Args: { p_order_id: string; p_gross_amount: number; p_payment_type: string; p_paid_at: string }
+        Returns: Json
+      }
+      laundry_release_midtrans_session: {
+        Args: { p_order_id: string; p_status: string }
+        Returns: undefined
+      }
       preview_uang_pangkal_spmb: {
         Args: { p_siswa_id: string; p_tahun_akademik_id: string; p_alumni_asrama?: string; p_fase_mta?: string | null }
         Returns: Json

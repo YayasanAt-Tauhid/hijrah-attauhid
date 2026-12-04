@@ -5,7 +5,7 @@ import {
   BookMarked, FileSpreadsheet, SlidersHorizontal,
   UserPlus, CalendarDays, ClipboardCheck, FileText,
   BarChart2, Database, UserCog, Bell, HardDrive,
-  Activity, ShieldCheck, Wrench,
+  Activity, ShieldCheck, Wrench, Shirt,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { cn } from "@/lib/utils";
@@ -189,6 +189,34 @@ const menuItems: MenuItem[] = [
           { title: "Audit Trail", url: "/keuangan/audit-trail" },
           { title: "Audit Perubahan Data", url: "/keuangan/audit-perubahan" },
           { title: "Referensi", url: "/keuangan/referensi" },
+        ],
+      },
+    ],
+  },
+  {
+    // Unit usaha Laundry (gabungan aplikasi Laundry At-Tauhid). Peran khusus laundry
+    // hanya melihat menu ini; akses halaman dijaga lagi oleh canOpenLaundryPath.
+    title: "Laundry", url: "/laundry", icon: Shirt,
+    roles: ["admin", "bendahara", "keuangan", "laundry_petugas", "laundry_kasir", "laundry_mitra"],
+    subGroups: [
+      {
+        title: "Transaksi",
+        icon: Receipt,
+        items: [
+          { title: "Daftar Order", url: "/laundry" },
+          { title: "Order Baru", url: "/laundry/order-baru", roles: ["admin", "bendahara", "keuangan", "laundry_petugas", "laundry_kasir"] },
+          { title: "Kasir", url: "/laundry/kasir", roles: ["admin", "bendahara", "keuangan", "laundry_kasir"] },
+          { title: "Saldo Wadiah", url: "/laundry/wadiah", roles: ["admin", "bendahara", "keuangan", "laundry_kasir"] },
+        ],
+      },
+      {
+        title: "Pengelolaan",
+        icon: SlidersHorizontal,
+        roles: ["admin", "bendahara", "keuangan"],
+        items: [
+          { title: "Setoran Mitra", url: "/laundry/setoran-mitra" },
+          { title: "Laporan Laundry", url: "/laundry/laporan" },
+          { title: "Pengaturan Laundry", url: "/laundry/pengaturan" },
         ],
       },
     ],

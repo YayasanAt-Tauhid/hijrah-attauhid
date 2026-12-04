@@ -37,6 +37,7 @@ beforeEach(() => {
       anak("b", "Siti Aisyah Nurul Khoirunnisa", "20250033", "Kelas B", "TK Hijrah At-Tauhid"),
     ],
     "portal-tagihan-count": 2,
+    "portal-laundry-ringkas": { count: 3, total: 27500, pendingOnline: 0 },
     "portal-notif-dashboard": [
       { id: "n1", judul: "Pembayaran berhasil", pesan: "SPP September 2026 sudah diterima.", dibaca: false, url: "/portal/pembayaran", created_at: "2026-11-26T07:20:00Z" },
       { id: "n2", judul: "Seragam diterima", pesan: "Uang Seragam sudah diterima.", dibaca: true, url: null, created_at: "2026-11-18T03:05:00Z" },
@@ -98,6 +99,27 @@ describe("Beranda portal orang tua", () => {
     mocks.data["portal-anak"] = [];
     render(<PortalDashboard />);
     expect(screen.getByText("Belum ada data anak yang terhubung. Hubungi admin sekolah.")).toBeInTheDocument();
+  });
+
+  it("menampilkan ringkasan tagihan laundry yang membuka halaman Laundry", () => {
+    render(<PortalDashboard />);
+    const kotak = within(screen.getByRole("region", { name: "Laundry" }));
+    expect(kotak.getByText(/Rp\s?27\.500/)).toBeInTheDocument();
+    expect(kotak.getByText("3 cucian belum dibayar")).toBeInTheDocument();
+    fireEvent.click(kotak.getByRole("button", { name: /Lihat/ }));
+    expect(mocks.navigate).toHaveBeenCalledWith("/portal/layanan/laundry");
+  });
+
+  it("ringkasan laundry disembunyikan bila tidak ada tagihan", () => {
+    mocks.data["portal-laundry-ringkas"] = { count: 0, total: 0, pendingOnline: 0 };
+    render(<PortalDashboard />);
+    expect(screen.queryByRole("region", { name: "Laundry" })).not.toBeInTheDocument();
+  });
+
+  it("pintasan Layanan membuka /portal/layanan", () => {
+    render(<PortalDashboard />);
+    fireEvent.click(within(screen.getByRole("region", { name: "Pintasan" })).getByRole("button", { name: /Layanan/ }));
+    expect(mocks.navigate).toHaveBeenCalledWith("/portal/layanan");
   });
 
   it("pintasan Riwayat terbuka, Presensi dan Nilai ditandai Coming soon", () => {

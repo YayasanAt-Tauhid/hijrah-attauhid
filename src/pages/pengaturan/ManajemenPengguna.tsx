@@ -27,6 +27,9 @@ const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
   { value: "kasir", label: "Kasir" },
   { value: "pustakawan", label: "Pustakawan" },
   { value: "siswa", label: "Siswa" },
+  { value: "laundry_petugas", label: "Petugas Laundry" },
+  { value: "laundry_kasir", label: "Kasir Laundry" },
+  { value: "laundry_mitra", label: "Mitra Laundry" },
 ];
 
 const ROLE_COLORS: Record<string, string> = {
