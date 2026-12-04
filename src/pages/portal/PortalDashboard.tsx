@@ -11,6 +11,7 @@ import {
   GraduationCap,
   LayoutGrid,
   Shirt,
+  UserPlus,
   Wallet,
 } from "lucide-react";
 import { formatRupiah, PAYABLE_STATUSES, ringkasTagihanLaundry } from "@/lib/laundry";
@@ -37,6 +38,9 @@ const PINTASAN: {
   { label: "Presensi", sub: "Kehadiran", href: "/portal/presensi", icon: CalendarCheck, tint: "bg-amber-100 text-amber-700", segera: true },
   { label: "Nilai", sub: "Per semester", href: "/portal/nilai", icon: GraduationCap, tint: "bg-teal-100 text-teal-700", segera: true },
 ];
+
+// Pintasan ke formulir "Hubungkan anak lain" di Profil (formulir langsung terbuka).
+const HREF_HUBUNGKAN_ANAK = "/portal/profil?tambah=anak";
 
 // Warna avatar bergantian agar anak mudah dibedakan.
 const WARNA_AVATAR = ["bg-emerald-700", "bg-teal-700", "bg-cyan-800", "bg-green-800"];
@@ -216,9 +220,17 @@ export default function PortalDashboard() {
           )}
         </div>
         {anakList.length === 0 ? (
-          <p className={cn(kartu, "p-4 text-sm text-muted-foreground")}>
-            Belum ada data anak yang terhubung. Hubungi admin sekolah.
-          </p>
+          <div className={cn(kartu, "space-y-3 p-4")}>
+            <p className="text-sm text-muted-foreground">Belum ada data anak yang terhubung.</p>
+            <button
+              type="button"
+              onClick={() => navigate(HREF_HUBUNGKAN_ANAK)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800"
+            >
+              <UserPlus aria-hidden="true" className="h-[18px] w-[18px]" />
+              Hubungkan anak
+            </button>
+          </div>
         ) : (
           <ul className="space-y-2.5">
             {anakList.map((item: any, index: number) => {
@@ -253,6 +265,16 @@ export default function PortalDashboard() {
               );
             })}
           </ul>
+        )}
+        {anakList.length > 0 && (
+          <button
+            type="button"
+            onClick={() => navigate(HREF_HUBUNGKAN_ANAK)}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[1.125rem] border border-dashed border-emerald-700/60 bg-card px-4 text-sm font-bold text-emerald-700 hover:bg-emerald-50"
+          >
+            <UserPlus aria-hidden="true" className="h-[18px] w-[18px]" />
+            Hubungkan anak lain
+          </button>
         )}
       </section>
 
