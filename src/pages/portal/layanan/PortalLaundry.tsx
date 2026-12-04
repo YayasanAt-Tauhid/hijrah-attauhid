@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSearchParams } from "@/lib/router-compat";
 import { PortalHero } from "@/components/portal/PortalHero";
 import { AnakChips } from "@/components/portal/AnakChips";
+import { LaundryPembayaranTertunda } from "@/components/portal/LaundryPembayaranTertunda";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -131,7 +132,7 @@ export default function PortalLaundry() {
 
   const segarkan = () => {
     setPilih(new Set());
-    for (const k of ["portal-laundry-orders", "portal-laundry-saldo", "portal-laundry-wadiah", "portal-laundry-riwayat", "portal-laundry-ringkas"]) {
+    for (const k of ["portal-laundry-orders", "portal-laundry-saldo", "portal-laundry-wadiah", "portal-laundry-riwayat", "portal-laundry-ringkas", "portal-laundry-tertunda"]) {
       void qc.invalidateQueries({ queryKey: [k] });
     }
   };
@@ -208,11 +209,7 @@ export default function PortalLaundry() {
                   Pembayaran online sedang diproses. Tagihan akan lunas otomatis setelah pembayaran dikonfirmasi.
                 </p>
               )}
-              {ringkas.pendingOnline > 0 && (
-                <p className="text-sm text-muted-foreground">
-                  {ringkas.pendingOnline} cucian sedang menunggu pembayaran online. Bila belum dibayar, tagihan akan bisa dipilih lagi setelah batas waktu habis.
-                </p>
-              )}
+              <LaundryPembayaranTertunda studentId={anakId} onChanged={segarkan} />
               {memuatTagihan && <p className="text-sm text-muted-foreground">Memuat…</p>}
               {!memuatTagihan && orders.length === 0 && (
                 <p className={cn(kartu, "p-4 text-sm text-muted-foreground")}>Tidak ada tagihan laundry.</p>
