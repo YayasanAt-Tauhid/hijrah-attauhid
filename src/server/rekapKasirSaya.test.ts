@@ -24,8 +24,12 @@ vi.mock("./supabase", () => ({
   createAdminClient: () => ({
     from: (table: string) => {
       const filters: Array<(row: Row) => boolean> = [];
+      let rentang: [number, number] | null = null;
       const record = (op: string, column?: string, value?: unknown) => state.calls.push({ table, op, column, value });
-      const rows = () => (state.tables[table] ?? []).filter((row) => filters.every((f) => f(row)));
+      const rows = () => {
+        const hasil = (state.tables[table] ?? []).filter((row) => filters.every((f) => f(row)));
+        return rentang ? hasil.slice(rentang[0], rentang[1] + 1) : hasil;
+      };
       const q: Record<string, unknown> = {
         select: () => { record("select"); return q; },
         eq: (c: string, v: unknown) => { record("eq", c, v); filters.push((r) => r[c] === v); return q; },
@@ -38,6 +42,7 @@ vi.mock("./supabase", () => ({
           return q;
         },
         order: () => q,
+        range: (from: number, to: number) => { record("range", undefined, [from, to]); rentang = [from, to]; return q; },
         limit: () => q,
         maybeSingle: () => Promise.resolve({ data: rows()[0] ?? null, error: null }),
         then: (resolve: (v: unknown) => unknown) => resolve({ data: rows(), error: null }),
@@ -161,15 +166,15 @@ describe("getRekapKasirSaya — filter petugas", () => {
     expect(result.mode_petugas).toBe("saya");
   });
 
-  it("role dengan hak Laporan keuangan dapat melihat semua petugas, tanpa pembayaran online", async () => {
+  it("role dengan hak Laporan keuangan dapat melihat semua petugas, termasuk pembayaran tanpa petugas", async () => {
     tambahPetugasLain();
     state.bolehLaporan = true;
     const result = await getRekapKasirSaya({ data: { ...RANGE, petugas: "semua" } });
     expect(result.mode_petugas).toBe("semua");
-    expect(result.items.map((item) => item.id).sort()).toEqual(["p1", "p2", "p3", "p4", "q1", "q2"]);
+    expect(result.items.map((item) => item.id).sort()).toEqual(["o1", "p1", "p2", "p3", "p4", "q1", "q2"]);
     expect(result.items.find((item) => item.id === "q1")).toMatchObject({ petugas_id: "peg-2", petugas_nama: "Ahmad Kasir" });
     expect(result.petugas_nama).toBeNull();
-    expect(result.total_penerimaan).toBe(6 * 450000);
+    expect(result.total_penerimaan).toBe(7 * 450000);
     expect(result.boleh_lihat_semua).toBe(true);
     expect(result.petugas_opsi).toEqual([
       { id: "peg-2", nama: "Ahmad Kasir" },
@@ -177,6 +182,7 @@ describe("getRekapKasirSaya — filter petugas", () => {
       // Data lama yang menyimpan auth user id tidak punya nama pegawai.
       { id: "user-1", nama: "Petugas tanpa nama" },
       { id: "user-lain", nama: "Petugas tanpa nama" },
+      { id: "tanpa_petugas", nama: "Tanpa petugas" },
     ]);
   });
 
@@ -204,7 +210,7 @@ describe("getRekapKasirSaya — filter petugas", () => {
     state.bolehLaporan = true;
     state.tables.users_profile = [{ id: "user-1", pegawai_id: null }];
     const result = await getRekapKasirSaya({ data: { ...RANGE, petugas: "semua" } });
-    expect(result.jumlah_transaksi).toBe(6);
+    expect(result.jumlah_transaksi).toBe(7);
   });
 });
 
@@ -218,6 +224,72 @@ describe("getRekapKasirSaya — SPP asrama", () => {
     const result = await getRekapKasirSaya({ data: { tanggal: "2026-11-11" } });
     const byId = Object.fromEntries(result.items.map((item) => [item.id, item.jenis_nama]));
     expect(byId).toEqual({ a1: "SPP SMP Asrama", a2: "SPP SMP Non Asrama", a3: "SPP SMP" });
+  });
+});
+
+describe("getRekapKasirSaya — Midtrans dan rekon aplikasi lama", () => {
+  const RANGE = { tanggal_dari: "2026-11-10", tanggal_sampai: "2026-11-12" };
+  const siapkan = () => {
+    state.bolehLaporan = true;
+    state.tables.pembayaran = [
+      payment("p1", "2026-11-10"),
+      payment("q1", "2026-11-11", "peg-2"),
+      { ...payment("m1", "2026-11-11", null), keterangan: "Pembayaran Piutang SPP SMP" },
+      { ...payment("m2", "2026-11-12", null), keterangan: "Pembayaran Diterima di Muka" },
+      { ...payment("r1", "2026-11-11", null), keterangan: "REKON TRANSFER LAMA ATHD-MID-1" },
+      { ...payment("r2", "2026-11-12", null), keterangan: "REKON TUNAI LAMA ATHD-2026" },
+      { ...payment("x1", "2026-11-12", null), keterangan: "Koreksi manual" },
+    ];
+    state.tables.transaksi_midtrans_item = [{ pembayaran_id: "m1" }, { pembayaran_id: "m2" }];
+  };
+
+  it("Semua petugas ikut menghitung Midtrans, rekon aplikasi lama, dan tanpa petugas", async () => {
+    siapkan();
+    const result = await getRekapKasirSaya({ data: { ...RANGE, petugas: "semua" } });
+    expect(result.jumlah_transaksi).toBe(7);
+    const nama = Object.fromEntries(result.items.map((item) => [item.id, item.petugas_nama]));
+    expect(nama).toMatchObject({
+      m1: "Online (Midtrans)", m2: "Online (Midtrans)",
+      r1: "Rekon aplikasi lama", r2: "Rekon aplikasi lama",
+      x1: "Tanpa petugas",
+    });
+    // Petugas loket dulu (urut nama), lalu kelompok khusus di akhir.
+    expect(result.petugas_opsi).toEqual([
+      { id: "peg-2", nama: "Ahmad Kasir" },
+      { id: "user-1", nama: "Petugas tanpa nama" },
+      { id: "midtrans", nama: "Online (Midtrans)" },
+      { id: "rekon_lama", nama: "Rekon aplikasi lama" },
+      { id: "tanpa_petugas", nama: "Tanpa petugas" },
+    ]);
+  });
+
+  it("dapat memilih Online (Midtrans) saja", async () => {
+    siapkan();
+    const result = await getRekapKasirSaya({ data: { ...RANGE, petugas: "midtrans" } });
+    expect(result.items.map((item) => item.id).sort()).toEqual(["m1", "m2"]);
+    expect(result.petugas_nama).toBe("Online (Midtrans)");
+  });
+
+  it("dapat memilih Rekon aplikasi lama saja", async () => {
+    siapkan();
+    const result = await getRekapKasirSaya({ data: { ...RANGE, petugas: "rekon_lama" } });
+    expect(result.items.map((item) => item.id).sort()).toEqual(["r1", "r2"]);
+  });
+
+  it("kasir tetap tidak melihat pembayaran online", async () => {
+    siapkan();
+    state.bolehLaporan = false;
+    const result = await getRekapKasirSaya({ data: RANGE });
+    expect(result.items.map((item) => item.id)).toEqual(["p1"]);
+    await expect(getRekapKasirSaya({ data: { ...RANGE, petugas: "midtrans" } })).rejects.toThrow(/Laporan keuangan/);
+  });
+
+  it("membaca semua baris walau lebih dari satu halaman", async () => {
+    state.bolehLaporan = true;
+    state.tables.pembayaran = Array.from({ length: 1203 }, (_, i) => payment(`b${i}`, "2026-11-11", i % 2 ? "peg-2" : null));
+    state.tables.transaksi_midtrans_item = [];
+    const result = await getRekapKasirSaya({ data: { ...RANGE, petugas: "semua" } });
+    expect(result.jumlah_transaksi).toBe(1203);
   });
 });
 

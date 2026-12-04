@@ -454,6 +454,42 @@ async function fetchReceiptInfoByPayment(
 export const PETUGAS_TANPA_NAMA = "Petugas tanpa nama";
 
 /**
+ * Kelompok khusus untuk pembayaran tanpa petugas loket (petugas_id kosong).
+ * Urutan di sini = urutan di daftar pilihan, setelah petugas loket.
+ */
+export const PETUGAS_KHUSUS = [
+  { id: "midtrans", nama: "Online (Midtrans)" },
+  { id: "rekon_lama", nama: "Rekon aplikasi lama" },
+  { id: "tanpa_petugas", nama: "Tanpa petugas" },
+] as const;
+const NAMA_PETUGAS_KHUSUS = new Map<string, string>(PETUGAS_KHUSUS.map((p) => [p.id, p.nama]));
+const REKAP_HALAMAN = 500;
+const REKAP_MAKS_BARIS = 20000;
+
+/** Pembayaran yang tercatat di transaksi Midtrans (aplikasi baru). */
+async function fetchMidtransPaymentIds(admin: ReturnType<typeof createAdminClient>, paymentIds: string[]): Promise<Set<string>> {
+  const result = new Set<string>();
+  for (let i = 0; i < paymentIds.length; i += 200) {
+    const chunk = paymentIds.slice(i, i + 200);
+    const { data, error } = await admin
+      .from("transaksi_midtrans_item")
+      .select("pembayaran_id")
+      .in("pembayaran_id", chunk);
+    if (error) throw new Error("Gagal membaca transaksi Midtrans: " + error.message);
+    for (const row of (data ?? []) as Array<{ pembayaran_id: string | null }>) {
+      if (row.pembayaran_id) result.add(row.pembayaran_id);
+    }
+  }
+  return result;
+}
+
+function kelompokTanpaPetugas(row: { id: string; keterangan?: string | null }, midtrans: Set<string>): string {
+  if (midtrans.has(row.id)) return "midtrans";
+  if (/^\s*REKON\s+(TRANSFER|TUNAI)\s+LAMA/i.test(row.keterangan ?? "")) return "rekon_lama";
+  return "tanpa_petugas";
+}
+
+/**
  * Rekap transaksi loket.
  *
  * Bawaan: hanya transaksi petugas yang sedang login. Kasir tidak mendapat akses
@@ -504,47 +540,70 @@ export const getRekapKasirSaya = createServerFn({ method: "POST" })
       .limit(1)
       .maybeSingle();
 
-    let query = admin
-      .from("pembayaran")
-      .select(
-        "id, jumlah, tanggal_bayar, bulan, keterangan, siswa_id, spp_kategori, petugas_id, petugas:petugas_id(nama), jenis_pembayaran:jenis_id(nama), siswa:siswa_id(nama, nis, nisn, status, kelas_siswa(aktif, kelas:kelas_id(nama))), departemen:departemen_id(kode, nama), jurnal:jurnal_id(nomor)"
-      )
-      .gte("tanggal_bayar", dari)
-      .lte("tanggal_bayar", sampai);
-    if (bolehLihatSemua) {
-      // Ambil semua transaksi loket di periode ini sekali, lalu saring di bawah,
-      // supaya daftar pilihan petugas ikut tersedia.
-      query = query.not("petugas_id", "is", null);
-    } else {
-      // Pembayaran loket menyimpan pegawai_id sebagai petugas_id; data lama
-      // dapat menyimpan auth user id, jadi terima keduanya.
-      query = query.in("petugas_id", identitasSaya);
+    const semuaRows: any[] = [];
+    for (let from = 0; ; from += REKAP_HALAMAN) {
+      let query = admin
+        .from("pembayaran")
+        .select(
+          "id, jumlah, tanggal_bayar, bulan, keterangan, siswa_id, spp_kategori, petugas_id, petugas:petugas_id(nama), jenis_pembayaran:jenis_id(nama), siswa:siswa_id(nama, nis, nisn, status, kelas_siswa(aktif, kelas:kelas_id(nama))), departemen:departemen_id(kode, nama), jurnal:jurnal_id(nomor)"
+        )
+        .gte("tanggal_bayar", dari)
+        .lte("tanggal_bayar", sampai);
+      if (!bolehLihatSemua) {
+        // Pembayaran loket menyimpan pegawai_id sebagai petugas_id; data lama
+        // dapat menyimpan auth user id, jadi terima keduanya.
+        query = query.in("petugas_id", identitasSaya);
+      }
+      // Hak Laporan keuangan: ambil semua pembayaran periode ini (termasuk
+      // Midtrans/rekon lama) sekali, lalu saring di bawah supaya daftar
+      // pilihan petugas ikut tersedia. Dibaca per halaman agar tidak terpotong.
+      const { data: rows, error } = await query.order("id").range(from, from + REKAP_HALAMAN - 1);
+      if (error) {
+        throw new Error("Gagal mengambil rekap kasir: " + error.message);
+      }
+      semuaRows.push(...((rows ?? []) as any[]));
+      if ((rows ?? []).length < REKAP_HALAMAN) break;
+      if (semuaRows.length >= REKAP_MAKS_BARIS) {
+        throw new Error("Transaksi pada periode ini terlalu banyak. Persempit rentang tanggal.");
+      }
     }
-    const { data: rows, error } = await query;
 
-    if (error) {
-      throw new Error("Gagal mengambil rekap kasir: " + error.message);
+    // Pembayaran tanpa petugas dikelompokkan ke petugas khusus.
+    const midtransIds = bolehLihatSemua
+      ? await fetchMidtransPaymentIds(admin, semuaRows.filter((row) => !row.petugas_id).map((row) => row.id))
+      : new Set<string>();
+    for (const row of semuaRows) {
+      if (!row.petugas_id) {
+        const kelompok = kelompokTanpaPetugas(row, midtransIds);
+        row.petugas_key = kelompok;
+        row.petugas_label = NAMA_PETUGAS_KHUSUS.get(kelompok)!;
+      } else {
+        row.petugas_key = row.petugas_id;
+        row.petugas_label = row.petugas?.nama?.trim() || PETUGAS_TANPA_NAMA;
+      }
     }
 
-    const semuaRows = (rows ?? []) as any[];
     const opsiMap = new Map<string, string>();
     if (bolehLihatSemua) {
       for (const row of semuaRows) {
-        if (!row.petugas_id || opsiMap.has(row.petugas_id)) continue;
-        opsiMap.set(row.petugas_id, row.petugas?.nama?.trim() || PETUGAS_TANPA_NAMA);
+        if (!opsiMap.has(row.petugas_key)) opsiMap.set(row.petugas_key, row.petugas_label);
       }
     }
     const petugasOpsi = [...opsiMap.entries()]
       .map(([id, nama]) => ({ id, nama }))
       .sort((a, b) => {
-        const aTanpa = a.nama === PETUGAS_TANPA_NAMA ? 1 : 0;
-        const bTanpa = b.nama === PETUGAS_TANPA_NAMA ? 1 : 0;
-        return aTanpa - bTanpa || a.nama.localeCompare(b.nama, "id");
+        // Petugas loket bernama, lalu loket tanpa nama, lalu kelompok khusus.
+        const urutan = (o: { id: string; nama: string }) => {
+          const khusus = PETUGAS_KHUSUS.findIndex((p) => p.id === o.id);
+          if (khusus !== -1) return 2 + khusus;
+          return o.nama === PETUGAS_TANPA_NAMA ? 1 : 0;
+        };
+        return urutan(a) - urutan(b) || a.nama.localeCompare(b.nama, "id");
       });
 
     const rowsTerpilih = semuaRows.filter((row) => {
       if (mode === "semua") return true;
-      if (mode === "petugas") return row.petugas_id === pilihan;
+      if (mode === "petugas") return row.petugas_key === pilihan;
       return identitasSaya.includes(row.petugas_id);
     });
 
@@ -577,14 +636,14 @@ export const getRekapKasirSaya = createServerFn({ method: "POST" })
         receipt_number: receipt?.receipt_number ?? null,
         payment_method: receipt?.payment_method ?? null,
         periode_label: receipt?.period_label ?? null,
-        petugas_id: row.petugas_id ?? null,
-        petugas_nama: row.petugas?.nama?.trim() || (row.petugas_id ? PETUGAS_TANPA_NAMA : null),
+        petugas_id: row.petugas_key ?? null,
+        petugas_nama: row.petugas_label ?? null,
       };
     });
 
     let petugasNama: string | null = null;
     if (mode === "petugas") {
-      petugasNama = opsiMap.get(pilihan) ?? null;
+      petugasNama = opsiMap.get(pilihan) ?? NAMA_PETUGAS_KHUSUS.get(pilihan) ?? null;
       if (!petugasNama) {
         const { data: pegawaiPilihan } = await admin.from("pegawai").select("nama").eq("id", pilihan).maybeSingle();
         petugasNama = pegawaiPilihan?.nama?.trim() || null;

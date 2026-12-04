@@ -213,7 +213,7 @@ function RekapKasirSayaContent({ bolehLihatSemua }: { bolehLihatSemua: boolean }
         <h1 className="text-2xl font-bold text-foreground">{tampilkanFilterPetugas ? "Rekap Kasir" : "Rekap Kasir Saya"}</h1>
         <p className="text-sm text-muted-foreground">
           {tampilkanFilterPetugas
-            ? "Transaksi loket per petugas kasir. Pilih Semua petugas, satu petugas, atau transaksi Anda sendiri. Pembayaran online tidak termasuk."
+            ? "Penerimaan per petugas, termasuk Online (Midtrans) dan Rekon aplikasi lama. Pilih Semua petugas, satu petugas, atau transaksi Anda sendiri."
             : "Hanya menampilkan transaksi loket yang dicatat oleh akun petugas yang sedang login."}
         </p>
       </div>
@@ -348,7 +348,7 @@ function RekapKasirSayaContent({ bolehLihatSemua }: { bolehLihatSemua: boolean }
           <CardContent className="pt-6">
             <p className="mb-3 font-semibold">Rekap per Petugas</p>
             {perPetugas.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Belum ada transaksi loket pada periode ini.</p>
+              <p className="text-sm text-muted-foreground">Belum ada transaksi pada periode ini.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm" aria-label="Rekap per Petugas">
@@ -388,7 +388,7 @@ function RekapKasirSayaContent({ bolehLihatSemua }: { bolehLihatSemua: boolean }
                 ? "Belum ada transaksi dengan filter ini pada periode ini."
                 : data?.mode_petugas === "saya"
                   ? "Belum ada transaksi yang Anda catat pada periode ini."
-                  : "Belum ada transaksi loket petugas ini pada periode ini."
+                  : "Belum ada transaksi petugas ini pada periode ini."
             }
           />
         </CardContent>
