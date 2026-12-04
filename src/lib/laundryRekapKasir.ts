@@ -23,6 +23,14 @@ export interface RekapKasirLaundryRow {
 export const PETUGAS_ONLINE = "Online (QRIS)";
 export const PETUGAS_PORTAL = "Portal orang tua";
 
+/** Nama petugas sebuah pembayaran tagihan: hanya pembayaran di kasir yang memakai nama akun. */
+export function namaPetugasPembayaran(channel: string, nama: string | null | undefined): string {
+  if (channel === "kasir") return nama || "Petugas";
+  if (channel === "midtrans") return PETUGAS_ONLINE;
+  if (channel === "portal_wadiah") return PETUGAS_PORTAL;
+  return "Tanpa petugas";
+}
+
 export const JENIS_REKAP_LAUNDRY_LABEL: Record<JenisRekapLaundry, string> = {
   pembayaran: "Pembayaran laundry",
   setoran: "Setoran Wadiah",

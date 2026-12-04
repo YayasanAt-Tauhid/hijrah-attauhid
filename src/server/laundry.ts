@@ -11,7 +11,7 @@ import { authMiddleware, requireContext, requireRole } from "./auth";
 import { createAdminClient, readEnv } from "./supabase";
 import { laundryOrderId, processLaundryNotification, type LaundryNotification } from "./laundryMidtrans";
 import { closeGatewaySession, isGatewayPaid, readGatewayStatus } from "./midtransGateway";
-import { PETUGAS_ONLINE, PETUGAS_PORTAL, type RekapKasirLaundryRow } from "@/lib/laundryRekapKasir";
+import { namaPetugasPembayaran, PETUGAS_ONLINE, PETUGAS_PORTAL, type RekapKasirLaundryRow } from "@/lib/laundryRekapKasir";
 import { nomorKwitansiSetoran } from "@/lib/laundryKwitansi";
 
 export const LAUNDRY_MANAGERS = ["admin", "bendahara", "keuangan"];
@@ -276,6 +276,50 @@ export const laundryReceipt = createServerFn({ method: "POST" })
       cashierNama: payment.channel === "kasir" && payment.cashier_id ? petugas.get(payment.cashier_id) ?? null : null,
       wadiahBalanceAfter: bal?.balance ?? 0,
     };
+  });
+
+export interface RiwayatPembayaranLaundry {
+  id: string;
+  receipt_number: string;
+  paid_at: string;
+  channel: string;
+  method: string;
+  total_bill: number;
+  wadiah_used: number;
+  amount_due: number;
+  order_count: number;
+  petugas_nama: string;
+}
+
+/** Riwayat pembayaran tagihan laundry satu siswa (semua saluran), terbaru dulu, untuk cetak ulang kwitansi. */
+export const laundryStudentPayments = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .inputValidator((d: { studentId: string }) => d)
+  .handler(async ({ data, context }): Promise<RiwayatPembayaranLaundry[]> => {
+    const admin = createAdminClient();
+    await requireRole(admin, requireContext(context).userId, LAUNDRY_CASHIERS);
+    const studentId = String(data?.studentId ?? "");
+    if (!studentId) return [];
+    const { data: pays, error } = await admin.from("laundry_payments")
+      .select("id, receipt_number, paid_at, channel, method, total_bill, wadiah_used, amount_due, cashier_id")
+      .eq("student_id", studentId).order("paid_at", { ascending: false }).limit(100);
+    if (error) throw new Error(error.message);
+    const rows = pays ?? [];
+    if (rows.length === 0) return [];
+    const [{ data: orders }, petugas] = await Promise.all([
+      admin.from("laundry_orders").select("payment_id").in("payment_id", rows.map((p) => p.id)),
+      petugasNamaMap(admin, rows.map((p) => (p.channel === "kasir" ? p.cashier_id : null))),
+    ]);
+    const jumlah = new Map<string, number>();
+    for (const o of (orders ?? []) as Array<{ payment_id: string | null }>) {
+      if (o.payment_id) jumlah.set(o.payment_id, (jumlah.get(o.payment_id) ?? 0) + 1);
+    }
+    return rows.map((p) => ({
+      id: p.id, receipt_number: p.receipt_number, paid_at: p.paid_at, channel: p.channel, method: p.method,
+      total_bill: p.total_bill, wadiah_used: p.wadiah_used, amount_due: p.amount_due,
+      order_count: jumlah.get(p.id) ?? 0,
+      petugas_nama: namaPetugasPembayaran(p.channel, p.cashier_id ? petugas.get(p.cashier_id) : null),
+    }));
   });
 
 // ─── Wadiah ──────────────────────────────────────────────────────────────────

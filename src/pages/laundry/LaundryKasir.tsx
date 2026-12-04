@@ -14,6 +14,7 @@ import { LaundrySiswaPicker } from "@/components/laundry/LaundrySiswaPicker";
 import { LaundryStatusBadge } from "@/components/laundry/LaundryStatusBadge";
 import { CetakKwitansiLaundryDialog } from "@/components/laundry/CetakKwitansiLaundry";
 import { WadiahDepositDialog } from "@/components/laundry/WadiahDepositDialog";
+import { RiwayatPembayaranSiswa, RIWAYAT_PEMBAYARAN_KEY } from "@/components/laundry/RiwayatPembayaranSiswa";
 import { categoryLabel, useLaundryPrices } from "@/hooks/useLaundry";
 import { laundryCashierBills, type SiswaLaundry } from "@/server/laundry";
 import { cashierBreakdown, formatQuantity, formatRupiah, isPayable, laundryErrorMessage } from "@/lib/laundry";
@@ -66,6 +67,7 @@ export default function LaundryKasir() {
     setCash(""); setRoundDown(false); setChangeToWadiah(false); setMethod("tunai");
     void qc.invalidateQueries({ queryKey: ["laundry_cashier_bills"] });
     void qc.invalidateQueries({ queryKey: ["laundry_orders"] });
+    void qc.invalidateQueries({ queryKey: [RIWAYAT_PEMBAYARAN_KEY] });
   };
 
   const bayar = async () => {
@@ -93,7 +95,7 @@ export default function LaundryKasir() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Kasir Laundry</h1>
-          <p className="text-sm text-muted-foreground">Terima pembayaran tagihan laundry dan setoran saldo Wadiah.</p>
+          <p className="text-sm text-muted-foreground">Terima pembayaran tagihan laundry dan setoran saldo Wadiah, serta cetak ulang kwitansi.</p>
         </div>
         {siswa && (
           <Button variant="outline" onClick={() => setDepositOpen(true)}><Wallet className="mr-2 h-4 w-4" />Setor Wadiah</Button>
@@ -207,6 +209,8 @@ export default function LaundryKasir() {
           </Card>
         </div>
       )}
+
+      {siswa && <RiwayatPembayaranSiswa studentId={siswa.id} onKwitansi={setReceiptId} />}
 
       {siswa && (
         <WadiahDepositDialog open={depositOpen} onOpenChange={setDepositOpen} siswa={siswa}

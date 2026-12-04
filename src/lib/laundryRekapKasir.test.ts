@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ringkasRekapKasirLaundry, type RekapKasirLaundryRow } from "./laundryRekapKasir";
+import { namaPetugasPembayaran, ringkasRekapKasirLaundry, type RekapKasirLaundryRow } from "./laundryRekapKasir";
 
 const row = (o: Partial<RekapKasirLaundryRow>): RekapKasirLaundryRow => ({
   id: "x", jenis: "pembayaran", waktu: "2026-12-05T01:00:00Z", nomor: "L-1", siswa_nama: "A", siswa_kelas: null,
@@ -28,5 +28,17 @@ describe("ringkasRekapKasirLaundry", () => {
     expect(r.per_petugas.map((p) => [p.nama, p.count, p.total])).toEqual([
       ["Bagus", 1, -100000], ["Fitri", 3, 120000], ["Online (QRIS)", 1, 12000],
     ]);
+  });
+});
+
+describe("namaPetugasPembayaran", () => {
+  it("memakai nama petugas untuk pembayaran di kasir", () => {
+    expect(namaPetugasPembayaran("kasir", "Fitri")).toBe("Fitri");
+    expect(namaPetugasPembayaran("kasir", null)).toBe("Petugas");
+  });
+  it("pembayaran online dan portal tidak memakai nama akun", () => {
+    expect(namaPetugasPembayaran("midtrans", "Ortu A")).toBe("Online (QRIS)");
+    expect(namaPetugasPembayaran("portal_wadiah", "Ortu A")).toBe("Portal orang tua");
+    expect(namaPetugasPembayaran("lain", null)).toBe("Tanpa petugas");
   });
 });
