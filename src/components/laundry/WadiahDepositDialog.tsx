@@ -14,7 +14,8 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   siswa: SiswaLaundry;
-  onDone?: () => void;
+  /** Dipanggil setelah setoran tersimpan, dengan id transaksinya (untuk cetak kwitansi). */
+  onDone?: (transactionId?: string) => void;
 }
 
 export function WadiahDepositDialog({ open, onOpenChange, siswa, onDone }: Props) {
@@ -33,7 +34,7 @@ export function WadiahDepositDialog({ open, onOpenChange, siswa, onDone }: Props
     setBusy(false);
     if (error) return toast.error(laundryErrorMessage(error));
     toast.success(`Setoran ${formatRupiah(n)} tersimpan. Saldo sekarang ${formatRupiah((data as { balance_after: number }).balance_after)}`);
-    setAmount(""); setNotes(""); onOpenChange(false); onDone?.();
+    setAmount(""); setNotes(""); onOpenChange(false); onDone?.((data as { transaction_id?: string }).transaction_id);
   };
 
   return (

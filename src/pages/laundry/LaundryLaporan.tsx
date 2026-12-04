@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CetakKwitansiLaundryDialog, type KwitansiLaundryTarget } from "@/components/laundry/CetakKwitansiLaundry";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +16,7 @@ const awalBulan = () => wib().slice(0, 8) + "01";
 
 export default function LaundryLaporan() {
   const [from, setFrom] = useState(awalBulan());
+  const [kwitansi, setKwitansi] = useState<KwitansiLaundryTarget | null>(null);
   const [to, setTo] = useState(wib());
   const { data, isLoading, error } = useQuery({
     queryKey: ["laundry_report", from, to],
@@ -71,7 +75,7 @@ export default function LaundryLaporan() {
             <TabsContent value="transaksi">
               <Card><CardContent className="p-0">
                 <Table>
-                  <TableHeader><TableRow><TableHead>Waktu</TableHead><TableHead>No.</TableHead><TableHead>Siswa</TableHead><TableHead>Cara</TableHead><TableHead className="text-right">Order</TableHead><TableHead className="text-right">Wadiah</TableHead><TableHead className="text-right">Masuk</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Waktu</TableHead><TableHead>No.</TableHead><TableHead>Siswa</TableHead><TableHead>Cara</TableHead><TableHead className="text-right">Order</TableHead><TableHead className="text-right">Wadiah</TableHead><TableHead className="text-right">Masuk</TableHead><TableHead /></TableRow></TableHeader>
                   <TableBody>
                     {data.payments.map((p) => (
                       <TableRow key={p.id}>
@@ -82,6 +86,11 @@ export default function LaundryLaporan() {
                         <TableCell className="text-right tabular-nums">{formatRupiah(p.total_bill)}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatRupiah(p.wadiah_used)}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatRupiah(p.amount_due)}</TableCell>
+                        <TableCell>
+                          <Button size="sm" variant="ghost" onClick={() => setKwitansi({ jenis: "pembayaran", id: p.id })}>
+                            <Printer className="mr-1 h-4 w-4" />Kwitansi
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -112,6 +121,7 @@ export default function LaundryLaporan() {
           </Tabs>
         </>
       )}
+      <CetakKwitansiLaundryDialog target={kwitansi} onClose={() => setKwitansi(null)} />
     </div>
   );
 }

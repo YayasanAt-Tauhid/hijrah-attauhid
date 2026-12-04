@@ -207,6 +207,7 @@ const menuItems: MenuItem[] = [
           { title: "Order Baru", url: "/laundry/order-baru", roles: ["admin", "bendahara", "keuangan", "laundry_petugas", "laundry_kasir"] },
           { title: "Kasir", url: "/laundry/kasir", roles: ["admin", "bendahara", "keuangan", "laundry_kasir"] },
           { title: "Saldo Wadiah", url: "/laundry/wadiah", roles: ["admin", "bendahara", "keuangan", "laundry_kasir"] },
+          { title: "Rekap Kasir Laundry", url: "/laundry/rekap-kasir", roles: ["admin", "bendahara", "keuangan", "laundry_kasir"] },
         ],
       },
       {
