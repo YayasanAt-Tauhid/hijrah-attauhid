@@ -39,6 +39,9 @@ import { parseRekapKasirRange, REKAP_KASIR_MAX_HARI } from "@/lib/rekapKasirRang
 import { unduhRekapKasirExcel } from "@/lib/rekapKasirDownload";
 import { CetakRekapKasir } from "@/components/keuangan/CetakRekapKasir";
 import { summarizeRekapKasir } from "@/lib/rekapKasirSummary";
+import { BagianLaundryRekapKasir } from "@/components/laundry/RekapKasirLaundry";
+import { useLaundryRole } from "@/hooks/useLaundryRole";
+import { canUseLaundryCashier } from "@/lib/laundry";
 
 const PETUGAS_SAYA = "saya";
 const PETUGAS_SEMUA = "semua";
@@ -66,6 +69,8 @@ function RekapKasirSayaContent({ bolehLihatSemua }: { bolehLihatSemua: boolean }
   const sudahDicetak = useRef(false);
   const [printRow, setPrintRow] = useState<RekapKasirSayaRow | null>(null);
   const [kuitansiOrientation, setKuitansiOrientation] = useState<ReceiptPrintOrientation>("landscape");
+  // Kasir yang juga memegang Kasir Laundry (atau pengelola Laundry) melihat bagian Laundry.
+  const tampilkanLaundry = canUseLaundryCashier(useLaundryRole());
 
   const rangeError = useMemo(() => {
     try {
@@ -393,6 +398,10 @@ function RekapKasirSayaContent({ bolehLihatSemua }: { bolehLihatSemua: boolean }
           />
         </CardContent>
       </Card>
+
+      {tampilkanLaundry && !rangeError && (
+        <BagianLaundryRekapKasir dari={tanggalDari} sampai={tanggalSampai} petugas={petugasFilter} />
+      )}
 
       {mencetak && data && (
         <CetakRekapKasir

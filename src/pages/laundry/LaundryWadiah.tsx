@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Wallet } from "lucide-react";
+import { Printer, Wallet } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { WadiahDepositDialog } from "@/components/laundry/WadiahDepositDialog";
+import { CetakKwitansiLaundryDialog, type KwitansiLaundryTarget } from "@/components/laundry/CetakKwitansiLaundry";
 import { laundryWadiahHistory, laundryWadiahList, type SiswaLaundry, type WadiahTx } from "@/server/laundry";
 import { useLaundryRole } from "@/hooks/useLaundryRole";
 import { formatRupiah, isLaundryManager, laundryErrorMessage, laundryMethodLabel } from "@/lib/laundry";
@@ -28,6 +29,7 @@ const JENIS: Record<string, string> = {
 
 export default function LaundryWadiah() {
   const role = useLaundryRole();
+  const [kwitansi, setKwitansi] = useState<KwitansiLaundryTarget | null>(null);
   const qc = useQueryClient();
   const [onlyPositive, setOnlyPositive] = useState(true);
   const [cari, setCari] = useState("");
@@ -117,7 +119,12 @@ export default function LaundryWadiah() {
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{t.balance_after < t.balance_before ? "-" : ""}{formatRupiah(Math.abs(t.balance_after - t.balance_before))}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatRupiah(t.balance_after)}</TableCell>
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {t.transaction_type === "deposit" && (
+                          <Button size="sm" variant="ghost" onClick={() => setKwitansi({ jenis: "setoran", id: t.id })}>
+                            <Printer className="mr-1 h-4 w-4" />Kwitansi
+                          </Button>
+                        )}
                         {isLaundryManager(role) && t.transaction_type === "deposit" && !t.reversed && (
                           <Button size="sm" variant="ghost" className="text-red-700" onClick={() => setBatal(t)}>Batalkan</Button>
                         )}
@@ -131,7 +138,11 @@ export default function LaundryWadiah() {
         </Card>
       </div>
 
-      {siswa && <WadiahDepositDialog open={depositOpen} onOpenChange={setDepositOpen} siswa={siswa} onDone={refresh} />}
+      {siswa && (
+        <WadiahDepositDialog open={depositOpen} onOpenChange={setDepositOpen} siswa={siswa}
+          onDone={(txId) => { refresh(); if (txId) setKwitansi({ jenis: "setoran", id: txId }); }} />
+      )}
+      <CetakKwitansiLaundryDialog target={kwitansi} onClose={() => setKwitansi(null)} />
 
       <Dialog open={!!batal} onOpenChange={(o) => { if (!o) { setBatal(null); setAlasan(""); } }}>
         <DialogContent>

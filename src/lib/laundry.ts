@@ -52,6 +52,7 @@ const PATH_ROLES: ReadonlyArray<readonly [string, (role: Peran) => boolean]> = [
   ["/laundry/order-baru", canCreateLaundryOrder],
   ["/laundry/kasir", canUseLaundryCashier],
   ["/laundry/wadiah", canUseLaundryCashier],
+  ["/laundry/rekap-kasir", canUseLaundryCashier],
   ["/laundry/setoran-mitra", isLaundryManager],
   ["/laundry/laporan", isLaundryManager],
   ["/laundry/pengaturan", isLaundryManager],

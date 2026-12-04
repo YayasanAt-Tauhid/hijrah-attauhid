@@ -1,22 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Printer, Wallet } from "lucide-react";
+import { Wallet } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RupiahInput } from "@/components/shared/RupiahInput";
 import { supabase } from "@/integrations/supabase/client";
 import { LaundrySiswaPicker } from "@/components/laundry/LaundrySiswaPicker";
 import { LaundryStatusBadge } from "@/components/laundry/LaundryStatusBadge";
-import { LaundryReceiptView } from "@/components/laundry/LaundryReceiptView";
+import { CetakKwitansiLaundryDialog } from "@/components/laundry/CetakKwitansiLaundry";
 import { WadiahDepositDialog } from "@/components/laundry/WadiahDepositDialog";
 import { categoryLabel, useLaundryPrices } from "@/hooks/useLaundry";
-import { laundryCashierBills, laundryReceipt, type SiswaLaundry } from "@/server/laundry";
+import { laundryCashierBills, type SiswaLaundry } from "@/server/laundry";
 import { cashierBreakdown, formatQuantity, formatRupiah, isPayable, laundryErrorMessage } from "@/lib/laundry";
 
 export default function LaundryKasir() {
@@ -32,16 +31,12 @@ export default function LaundryKasir() {
   const [busy, setBusy] = useState(false);
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const [depositOpen, setDepositOpen] = useState(false);
+  const [depositId, setDepositId] = useState<string | null>(null);
 
   const { data: bills, isLoading } = useQuery({
     queryKey: ["laundry_cashier_bills", siswa?.id],
     enabled: !!siswa,
     queryFn: () => laundryCashierBills({ data: { studentId: siswa!.id } }),
-  });
-  const { data: receipt } = useQuery({
-    queryKey: ["laundry_receipt", receiptId],
-    enabled: !!receiptId,
-    queryFn: () => laundryReceipt({ data: { paymentId: receiptId! } }),
   });
 
   const payable = useMemo(() => (bills?.orders ?? []).filter(isPayable), [bills]);
@@ -215,19 +210,13 @@ export default function LaundryKasir() {
 
       {siswa && (
         <WadiahDepositDialog open={depositOpen} onOpenChange={setDepositOpen} siswa={siswa}
-          onDone={() => void qc.invalidateQueries({ queryKey: ["laundry_cashier_bills"] })} />
+          onDone={(txId) => { void qc.invalidateQueries({ queryKey: ["laundry_cashier_bills"] }); if (txId) setDepositId(txId); }} />
       )}
 
-      <Dialog open={!!receiptId} onOpenChange={(o) => { if (!o) setReceiptId(null); }}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Struk pembayaran</DialogTitle></DialogHeader>
-          {receipt ? <LaundryReceiptView receipt={receipt} prices={prices} /> : <p className="text-sm text-muted-foreground">Memuat…</p>}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setReceiptId(null)}>Tutup</Button>
-            <Button onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Cetak</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CetakKwitansiLaundryDialog
+        target={receiptId ? { jenis: "pembayaran", id: receiptId } : depositId ? { jenis: "setoran", id: depositId } : null}
+        onClose={() => { setReceiptId(null); setDepositId(null); }}
+      />
     </div>
   );
 }

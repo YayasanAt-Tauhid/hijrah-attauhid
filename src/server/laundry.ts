@@ -10,6 +10,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware, requireContext, requireRole } from "./auth";
 import { createAdminClient, readEnv } from "./supabase";
 import { laundryOrderId } from "./laundryMidtrans";
+import { PETUGAS_ONLINE, PETUGAS_PORTAL, type RekapKasirLaundryRow } from "@/lib/laundryRekapKasir";
+import { nomorKwitansiSetoran } from "@/lib/laundryKwitansi";
 
 export const LAUNDRY_MANAGERS = ["admin", "bendahara", "keuangan"];
 export const LAUNDRY_STAFF = [...LAUNDRY_MANAGERS, "laundry_petugas", "laundry_kasir"];
@@ -71,6 +73,26 @@ async function partnerIdOfUser(admin: Admin, userId: string): Promise<string> {
   const { data } = await admin.from("laundry_partners").select("id").eq("user_id", userId).eq("is_active", true).maybeSingle();
   if (!data) throw new Error("Akun ini belum terhubung ke mitra laundry. Hubungi pengelola.");
   return data.id;
+}
+
+/** Nama petugas (nama pegawai, atau email bila tidak tertaut pegawai) per id akun. */
+async function petugasNamaMap(admin: Admin, userIds: Array<string | null | undefined>): Promise<Map<string, string>> {
+  const info = await petugasInfoMap(admin, userIds);
+  return new Map([...info].map(([id, v]) => [id, v.nama]));
+}
+
+async function petugasInfoMap(admin: Admin, userIds: Array<string | null | undefined>): Promise<Map<string, { nama: string; pegawaiId: string | null }>> {
+  const out = new Map<string, { nama: string; pegawaiId: string | null }>();
+  const unik = [...new Set(userIds.filter((x): x is string => !!x))];
+  for (let i = 0; i < unik.length; i += 200) {
+    const { data, error } = await admin.from("users_profile")
+      .select("id, email, pegawai_id, pegawai:pegawai_id(nama)").in("id", unik.slice(i, i + 200));
+    if (error) throw new Error("Gagal membaca petugas: " + error.message);
+    for (const u of (data ?? []) as unknown as Array<{ id: string; email: string | null; pegawai_id: string | null; pegawai: { nama: string | null } | null }>) {
+      out.set(u.id, { nama: u.pegawai?.nama?.trim() || u.email || "Petugas", pegawaiId: u.pegawai_id });
+    }
+  }
+  return out;
 }
 
 // ─── Siswa ───────────────────────────────────────────────────────────────────
@@ -221,6 +243,8 @@ export interface LaundryReceipt {
   siswa: SiswaLaundry | null;
   orders: LaundryOrderRow[];
   cashierEmail: string | null;
+  /** Nama petugas kasir; null untuk pembayaran online/portal. */
+  cashierNama: string | null;
   wadiahBalanceAfter: number;
 }
 
@@ -234,19 +258,21 @@ export const laundryReceipt = createServerFn({ method: "POST" })
       .select("id, receipt_number, channel, method, total_bill, wadiah_used, rounding_discount, amount_due, cash_received, change_amount, change_to_wadiah, paid_at, student_id, cashier_id")
       .eq("id", data.paymentId).single();
     if (error || !payment) throw new Error("Pembayaran tidak ditemukan");
-    const [{ data: orders }, siswa, { data: cashier }, { data: bal }] = await Promise.all([
+    const [{ data: orders }, siswa, { data: cashier }, { data: bal }, petugas] = await Promise.all([
       admin.from("laundry_orders").select(ORDER_COLUMNS).eq("payment_id", payment.id).order("laundry_date"),
       siswaMap(admin, [payment.student_id]),
       payment.cashier_id
         ? admin.from("users_profile").select("email").eq("id", payment.cashier_id).maybeSingle()
         : Promise.resolve({ data: null }),
       admin.from("laundry_wadiah_balances").select("balance").eq("student_id", payment.student_id).maybeSingle(),
+      petugasNamaMap(admin, [payment.cashier_id]),
     ]);
     return {
       payment,
       siswa: siswa.get(payment.student_id) ?? null,
       orders: await decorateOrders(admin, (orders ?? []) as unknown as Array<Record<string, unknown>>),
       cashierEmail: (cashier as { email: string | null } | null)?.email ?? null,
+      cashierNama: payment.cashier_id ? petugas.get(payment.cashier_id) ?? null : null,
       wadiahBalanceAfter: bal?.balance ?? 0,
     };
   });
@@ -311,6 +337,141 @@ export const laundryWadiahHistory = createServerFn({ method: "POST" })
       siswa: siswa.get(data.studentId) ?? null,
       balance: bal?.balance ?? 0,
       rows: (rows ?? []).map((r) => ({ ...r, reversed: reversed.has(r.id) })),
+    };
+  });
+
+export interface LaundryDepositReceipt {
+  tx: { id: string; amount: number; method: string | null; notes: string | null; created_at: string; balance_after: number };
+  nomor: string;
+  siswa: SiswaLaundry | null;
+  petugasNama: string | null;
+  reversed: boolean;
+}
+
+/** Data kwitansi setoran Saldo Wadiah (cetak/cetak ulang). */
+export const laundryDepositReceipt = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .inputValidator((d: { transactionId: string }) => d)
+  .handler(async ({ data, context }): Promise<LaundryDepositReceipt> => {
+    const admin = createAdminClient();
+    await requireRole(admin, requireContext(context).userId, LAUNDRY_CASHIERS);
+    const { data: tx, error } = await admin.from("laundry_wadiah_transactions")
+      .select("id, transaction_type, amount, method, notes, created_at, balance_after, student_id, processed_by")
+      .eq("id", data.transactionId).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!tx || tx.transaction_type !== "deposit" || !tx.student_id) throw new Error("Setoran Wadiah tidak ditemukan");
+    const [siswa, petugas, { data: rev }] = await Promise.all([
+      siswaMap(admin, [tx.student_id]),
+      petugasNamaMap(admin, [tx.processed_by]),
+      admin.from("laundry_wadiah_transactions").select("id").eq("reverses_id", tx.id).maybeSingle(),
+    ]);
+    return {
+      tx: { id: tx.id, amount: tx.amount, method: tx.method, notes: tx.notes, created_at: tx.created_at, balance_after: tx.balance_after },
+      nomor: nomorKwitansiSetoran(tx),
+      siswa: siswa.get(tx.student_id) ?? null,
+      petugasNama: tx.processed_by ? petugas.get(tx.processed_by) ?? null : null,
+      reversed: !!rev,
+    };
+  });
+
+export interface LaundryCashierRecap {
+  mode: "saya" | "semua" | "petugas";
+  boleh_lihat_semua: boolean;
+  petugas_opsi: Array<{ id: string; nama: string }>;
+  rows: RekapKasirLaundryRow[];
+}
+
+/**
+ * Rekap kasir Laundry per periode (tanggal WIB): pembayaran tagihan dan setoran
+ * Wadiah. Kasir hanya melihat miliknya; pengelola boleh semua petugas, termasuk
+ * pembayaran online (QRIS) dan bayar Wadiah dari portal orang tua.
+ */
+export const laundryCashierRecap = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .inputValidator((d: { from: string; to: string; petugas?: string }) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.from) || !/^\d{4}-\d{2}-\d{2}$/.test(d.to) || d.from > d.to) {
+      throw new Error("Periode tidak valid");
+    }
+    return d;
+  })
+  .handler(async ({ data, context }): Promise<LaundryCashierRecap> => {
+    const admin = createAdminClient();
+    const userId = requireContext(context).userId;
+    const role = await requireRole(admin, userId, LAUNDRY_CASHIERS);
+    const manager = LAUNDRY_MANAGERS.includes(role);
+    const pilihan = data.petugas?.trim() || "saya";
+    const mode: LaundryCashierRecap["mode"] = pilihan === "saya" ? "saya" : pilihan === "semua" ? "semua" : "petugas";
+    if (mode !== "saya" && !manager) throw new Error("Hanya pengelola Laundry yang dapat melihat rekap petugas lain.");
+    const fromTs = `${data.from}T00:00:00+07:00`;
+    const toTs = `${data.to}T23:59:59.999+07:00`;
+
+    let payQ = admin.from("laundry_payments")
+      .select("id, receipt_number, paid_at, method, channel, wadiah_used, amount_due, student_id, cashier_id")
+      .gte("paid_at", fromTs).lte("paid_at", toTs).order("paid_at").limit(5000);
+    let txQ = admin.from("laundry_wadiah_transactions")
+      .select("id, transaction_type, amount, balance_before, balance_after, method, created_at, student_id, processed_by, reverses_id")
+      .in("transaction_type", ["deposit", "reversal"]).gte("created_at", fromTs).lte("created_at", toTs).order("created_at").limit(5000);
+    if (!manager) { payQ = payQ.eq("cashier_id", userId); txQ = txQ.eq("processed_by", userId); }
+    const [{ data: pays, error: e1 }, { data: txs, error: e2 }] = await Promise.all([payQ, txQ]);
+    if (e1) throw new Error(e1.message);
+    if (e2) throw new Error(e2.message);
+
+    // Pembatalan hanya dihitung bila membatalkan setoran (bukan transaksi lain).
+    const revIds = (txs ?? []).filter((t) => t.transaction_type === "reversal" && t.reverses_id).map((t) => t.reverses_id as string);
+    const asal = new Map<string, { transaction_type: string; method: string | null; created_at: string }>();
+    for (let i = 0; i < revIds.length; i += 200) {
+      const { data: o } = await admin.from("laundry_wadiah_transactions")
+        .select("id, transaction_type, method, created_at").in("id", revIds.slice(i, i + 200));
+      for (const t of o ?? []) asal.set(t.id, t);
+    }
+    const txRows = (txs ?? []).filter((t) => t.student_id && (t.transaction_type === "deposit"
+      || (t.reverses_id && asal.get(t.reverses_id)?.transaction_type === "deposit")));
+
+    const [siswa, petugas] = await Promise.all([
+      siswaMap(admin, [...(pays ?? []).map((p) => p.student_id), ...txRows.map((t) => t.student_id as string)]),
+      petugasInfoMap(admin, [...(pays ?? []).map((p) => p.cashier_id), ...txRows.map((t) => t.processed_by)]),
+    ]);
+    const namaPetugas = (id: string | null, channel?: string) =>
+      id ? petugas.get(id)?.nama ?? "Petugas" : channel === "portal_wadiah" ? PETUGAS_PORTAL : channel === "midtrans" ? PETUGAS_ONLINE : "Tanpa petugas";
+
+    const all: RekapKasirLaundryRow[] = [
+      ...(pays ?? []).map((p) => {
+        const s = siswa.get(p.student_id);
+        return {
+          id: p.id, jenis: "pembayaran" as const, waktu: p.paid_at, nomor: p.receipt_number,
+          siswa_nama: s?.nama ?? "-", siswa_kelas: s?.kelas ?? null, method: p.method,
+          diterima: p.amount_due, wadiah_dipakai: p.wadiah_used,
+          petugas_id: p.cashier_id, petugas_nama: namaPetugas(p.cashier_id, p.channel),
+        };
+      }),
+      ...txRows.map((t) => {
+        const s = siswa.get(t.student_id as string);
+        const batal = t.transaction_type === "reversal";
+        const ref = batal ? asal.get(t.reverses_id as string) : null;
+        return {
+          id: batal ? (t.reverses_id as string) : t.id,
+          jenis: (batal ? "batal_setoran" : "setoran") as RekapKasirLaundryRow["jenis"],
+          waktu: t.created_at,
+          nomor: nomorKwitansiSetoran(batal && ref ? { id: t.reverses_id as string, created_at: ref.created_at } : t),
+          siswa_nama: s?.nama ?? "-", siswa_kelas: s?.kelas ?? null,
+          method: (batal ? ref?.method : t.method) ?? "tunai",
+          diterima: t.balance_after - t.balance_before, wadiah_dipakai: 0,
+          petugas_id: t.processed_by, petugas_nama: namaPetugas(t.processed_by),
+        };
+      }),
+    ].sort((a, b) => a.waktu.localeCompare(b.waktu));
+
+    const opsi = new Map<string, string>();
+    for (const r of all) if (r.petugas_id) opsi.set(r.petugas_id, r.petugas_nama);
+    // Petugas terpilih boleh id akun atau id pegawai (pilihan di Rekap Kasir keuangan).
+    const cocok = (id: string | null, target: string) => !!id && (id === target || petugas.get(id)?.pegawaiId === target);
+    const rows = mode === "semua" ? all
+      : all.filter((r) => cocok(r.petugas_id, mode === "saya" ? userId : pilihan));
+    return {
+      mode,
+      boleh_lihat_semua: manager,
+      petugas_opsi: manager ? [...opsi].map(([id, nama]) => ({ id, nama })).sort((a, b) => a.nama.localeCompare(b.nama, "id")) : [],
+      rows,
     };
   });
 
