@@ -5,7 +5,7 @@
 -- Tidak menyimpan apa pun bila diakhiri ROLLBACK.
 
 CREATE TEMP TABLE uji_ctx (k text PRIMARY KEY, v text);
-GRANT ALL ON uji_ctx TO authenticated;
+GRANT ALL ON uji_ctx TO authenticated, service_role;
 
 DO $$
 DECLARE
