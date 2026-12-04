@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PortalProfil from "./PortalProfil";
 
 const mocks = vi.hoisted(() => ({
+  search: "",
+  invalidate: vi.fn(),
+  mutationOptions: null as null | { onSuccess: (res: { nama: string }) => void },
   anak: [] as unknown[],
   profile: null as unknown,
 }));
@@ -11,14 +14,20 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "parent", email: "ahmad.sulaiman@email.com" }, signOut: vi.fn() }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("@/lib/router-compat", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@/lib/router-compat", () => ({
+  useNavigate: () => vi.fn(),
+  useSearchParams: () => [new URLSearchParams(mocks.search), vi.fn()],
+}));
 vi.mock("@/server/portalOrtu", () => ({ portalOrtuTambahAnak: vi.fn() }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
     data: queryKey[0] === "portal-profile" ? mocks.profile : mocks.anak,
   }),
-  useMutation: () => ({ mutate: vi.fn(), isPending: false }),
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useMutation: (options: { onSuccess: (res: { nama: string }) => void }) => {
+    mocks.mutationOptions = options;
+    return { mutate: vi.fn(), isPending: false };
+  },
+  useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
 }));
 
 const anak = (nama: string, nis: string, kelas: string, dept: string, hubungan: string, ayah?: string) => ({
@@ -32,6 +41,8 @@ const anak = (nama: string, nis: string, kelas: string, dept: string, hubungan: 
 });
 
 beforeEach(() => {
+  mocks.search = "";
+  mocks.invalidate.mockClear();
   mocks.profile = { email: "ahmad.sulaiman@email.com", role: "orang_tua" };
   mocks.anak = [
     anak("Ahmad Fauzi", "20240117", "4A", "SD Hijrah At-Tauhid", "ayah", "Ahmad Sulaiman"),
@@ -65,6 +76,20 @@ describe("Profil orang tua", () => {
     expect(within(daftar).getByText("Kelas B")).toBeInTheDocument();
     expect(within(daftar).getByText("SD Hijrah At-Tauhid · NIS 20240117")).toBeInTheDocument();
     expect(within(daftar).getAllByText("Ayah")).toHaveLength(2);
+  });
+
+  it("dibuka dari pintasan beranda (?tambah=anak), formulir langsung terbuka", () => {
+    mocks.search = "tambah=anak";
+    render(<PortalProfil />);
+    expect(screen.getByRole("button", { name: "Tutup" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Nama Lengkap Anak")).toBeInTheDocument();
+  });
+
+  it("setelah anak berhasil dihubungkan, daftar anak di beranda ikut diperbarui", () => {
+    render(<PortalProfil />);
+    mocks.mutationOptions!.onSuccess({ nama: "Ahmad Fauzi" });
+    expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ["portal-anak", "parent"] });
+    expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ["portal-anak-profil", "parent"] });
   });
 
   it("formulir Hubungkan anak lain tertutup sampai tombol Tambah ditekan", () => {
