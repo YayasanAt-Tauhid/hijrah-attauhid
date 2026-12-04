@@ -95,10 +95,20 @@ describe("Beranda portal orang tua", () => {
     expect(screen.getByText("TK Hijrah At-Tauhid · NIS 20250033")).toBeInTheDocument();
   });
 
-  it("menampilkan pesan bila belum ada anak yang terhubung", () => {
+  it("bila belum ada anak, mengajak orang tua menghubungkan anak sendiri", () => {
     mocks.data["portal-anak"] = [];
     render(<PortalDashboard />);
-    expect(screen.getByText("Belum ada data anak yang terhubung. Hubungi admin sekolah.")).toBeInTheDocument();
+    expect(screen.getByText("Belum ada data anak yang terhubung.")).toBeInTheDocument();
+    expect(screen.queryByText(/Hubungi admin sekolah/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hubungkan anak" }));
+    expect(mocks.navigate).toHaveBeenCalledWith("/portal/profil?tambah=anak");
+  });
+
+  it("di bawah daftar anak ada tombol Hubungkan anak lain yang membuka formulir di Profil", () => {
+    render(<PortalDashboard />);
+    const bagian = screen.getByRole("region", { name: "Anak saya" });
+    fireEvent.click(within(bagian).getByRole("button", { name: "Hubungkan anak lain" }));
+    expect(mocks.navigate).toHaveBeenCalledWith("/portal/profil?tambah=anak");
   });
 
   it("menampilkan ringkasan tagihan laundry yang membuka halaman Laundry", () => {

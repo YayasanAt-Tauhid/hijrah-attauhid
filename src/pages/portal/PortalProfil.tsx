@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@/lib/router-compat";
+import { useNavigate, useSearchParams } from "@/lib/router-compat";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -57,6 +57,7 @@ export default function PortalProfil() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
   const [showOld, setShowOld] = useState(false);
   const [showNew, setShowNew] = useState(false);
 
@@ -112,7 +113,8 @@ export default function PortalProfil() {
     defaultValues: { hubungan: "wali", jenis_identitas: "nis", nis: "", nama_siswa: "", tanggal_lahir_siswa: "" },
   });
   const [tambahAnakError, setTambahAnakError] = useState<string | null>(null);
-  const [tambahAnakOpen, setTambahAnakOpen] = useState(false);
+  // Dari pintasan beranda (/portal/profil?tambah=anak) formulir langsung terbuka.
+  const [tambahAnakOpen, setTambahAnakOpen] = useState(() => searchParams.get("tambah") === "anak");
 
   const tambahAnakMutation = useMutation({
     mutationFn: (data: TambahAnakForm) => portalOrtuTambahAnak({ data: {
@@ -126,6 +128,8 @@ export default function PortalProfil() {
       setTambahAnakError(null);
       setTambahAnakOpen(false);
       queryClient.invalidateQueries({ queryKey: ["portal-anak-profil", user?.id] });
+      // Daftar "Anak saya" di beranda memakai kunci query sendiri.
+      queryClient.invalidateQueries({ queryKey: ["portal-anak", user?.id] });
     },
     onError: (err: any) => {
       setTambahAnakError(err?.message || "Gagal menghubungkan anak. Coba lagi.");
