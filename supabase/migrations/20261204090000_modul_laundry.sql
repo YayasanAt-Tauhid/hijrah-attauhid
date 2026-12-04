@@ -1039,3 +1039,22 @@ GRANT EXECUTE ON FUNCTION public.laundry_current_role(), public.laundry_is_manag
   public.laundry_parent_pay_with_wadiah(uuid[]),
   public.laundry_record_partner_settlement(uuid,date,date,integer,text),
   public.laundry_map_legacy_student(uuid,uuid) TO authenticated, service_role;
+
+-- ─── Pemilik tabel (Rustbase) ────────────────────────────────────────────────
+-- Aplikasi (kunci service) terhubung sebagai <database>_admin, pemilik tabel lain,
+-- yang lolos RLS karena pemilik. Tabel yang dibuat role rustbase akan terbaca kosong
+-- bagi server bila tidak dipindah (lihat 20261123043000_pemilik_tabel_pengajuan_pembatalan).
+DO $$
+DECLARE
+  v_role text := current_database() || '_admin';
+  t text;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_role) THEN
+    RETURN;
+  END IF;
+  FOREACH t IN ARRAY ARRAY['laundry_settings','laundry_prices','laundry_partners','laundry_student_map',
+    'laundry_payments','laundry_orders','laundry_wadiah_balances','laundry_wadiah_transactions',
+    'laundry_partner_settlements','laundry_partner_settlement_lines','laundry_midtrans_sessions'] LOOP
+    EXECUTE format('ALTER TABLE public.%I OWNER TO %I', t, v_role);
+  END LOOP;
+END $$;

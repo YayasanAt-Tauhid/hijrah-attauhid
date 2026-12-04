@@ -5,7 +5,7 @@
 -- Tidak menyimpan apa pun bila diakhiri ROLLBACK.
 
 CREATE TEMP TABLE uji_ctx (k text PRIMARY KEY, v text);
-GRANT ALL ON uji_ctx TO authenticated, service_role;
+GRANT ALL ON uji_ctx TO PUBLIC;
 
 DO $$
 DECLARE
@@ -155,7 +155,14 @@ SELECT (SELECT v::uuid FROM uji_ctx WHERE k='siswa'), (SELECT id FROM laundry_pa
 SELECT set_config('laundry.bypass', 'on', true);
 UPDATE laundry_orders SET status = 'DISETUJUI_MITRA' WHERE category = 'bedcover';
 SELECT set_config('laundry.bypass', 'off', true);
-SET LOCAL ROLE service_role;
+-- Server terhubung sebagai <database>_admin (pemilik tabel) bila ada; selain itu service_role.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = current_database() || '_admin') THEN
+    EXECUTE format('SET LOCAL ROLE %I', current_database() || '_admin');
+  ELSE
+    SET LOCAL ROLE service_role;
+  END IF;
+END $$;
 DO $$
 DECLARE r jsonb; p record; d record;
 BEGIN
