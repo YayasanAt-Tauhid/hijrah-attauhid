@@ -38,7 +38,7 @@ describe("Portal orang tua — header dan menu", () => {
   it("menu memakai Biaya sebagai pengganti Tagihan", () => {
     render(<PortalLayout />);
     const nav = within(menuPonsel());
-    for (const label of ["Beranda", "Biaya", "Riwayat", /Presensi/, /Nilai/, "Profil"]) {
+    for (const label of ["Beranda", "Biaya", "Riwayat", "Layanan", /Presensi/, /Nilai/, "Profil"]) {
       expect(nav.getByRole("button", { name: label })).toBeInTheDocument();
     }
     expect(nav.queryByRole("button", { name: "Tagihan" })).not.toBeInTheDocument();
@@ -48,6 +48,15 @@ describe("Portal orang tua — header dan menu", () => {
     render(<PortalLayout />);
     fireEvent.click(within(menuPonsel()).getByRole("button", { name: "Biaya" }));
     expect(mocks.navigate).toHaveBeenCalledWith("/portal/tagihan");
+  });
+
+  it("menu Layanan membuka /portal/layanan dan aktif di halaman Laundry", () => {
+    mocks.pathname = "/portal/layanan/laundry";
+    render(<PortalLayout />);
+    const tombol = within(menuPonsel()).getByRole("button", { name: "Layanan" });
+    expect(tombol).toHaveAttribute("aria-current", "page");
+    fireEvent.click(tombol);
+    expect(mocks.navigate).toHaveBeenCalledWith("/portal/layanan");
   });
 
   it("menandai halaman aktif dengan aria-current pada kedua menu", () => {

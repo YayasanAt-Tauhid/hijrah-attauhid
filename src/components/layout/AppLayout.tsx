@@ -4,6 +4,7 @@ import { TopNavbar } from "./TopNavbar";
 import { Navigate, Outlet, useLocation } from "@tanstack/react-router";
 import { useAuth } from "@/contexts/AuthContext";
 import { adminTuBolehBuka, keuanganBolehBukaAkademik } from "@/lib/aksesHalaman";
+import { isLaundryOnlyRole, laundryRoleBolehBuka } from "@/lib/laundry";
 
 export function AppLayout() {
   const { role, departemenId } = useAuth();
@@ -14,6 +15,11 @@ export function AppLayout() {
     if (!adminTuBolehBuka(location.pathname)) {
       return <Navigate to="/akademik" replace />;
     }
+  }
+
+  // Petugas, kasir, dan mitra laundry hanya membuka menu Laundry.
+  if (isLaundryOnlyRole(role) && !laundryRoleBolehBuka(location.pathname)) {
+    return <Navigate to="/laundry" replace />;
   }
 
   // Keuangan hanya membaca daftar siswa di Akademik; halaman Akademik lain tertutup.

@@ -12,6 +12,9 @@ const STAFF_ROLES = [
   "kasir",
   "sekretaris_yayasan",
   "bendahara",
+  "laundry_petugas",
+  "laundry_kasir",
+  "laundry_mitra",
 ] as const;
 
 export const Route = createFileRoute("/_protected")({

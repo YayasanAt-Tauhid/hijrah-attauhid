@@ -2,7 +2,7 @@ import { Outlet, useNavigate, useLocation } from "@/lib/router-compat";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bell, LogOut, User, KeyRound, Home, Wallet, History, CalendarDays, GraduationCap } from "lucide-react";
+import { Bell, LogOut, User, KeyRound, Home, Wallet, History, CalendarDays, GraduationCap, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -29,6 +29,7 @@ const navItems: NavItem[] = [
   { label: "Beranda", href: "/portal", icon: Home },
   { label: "Biaya", href: "/portal/tagihan", icon: Wallet },
   { label: "Riwayat", href: "/portal/pembayaran", icon: History },
+  { label: "Layanan", href: "/portal/layanan", icon: LayoutGrid },
   { label: "Presensi", href: "/portal/presensi", icon: CalendarDays, segera: true },
   { label: "Nilai", href: "/portal/nilai", icon: GraduationCap, segera: true },
   { label: "Profil", href: "/portal/profil", icon: User },
@@ -247,7 +248,7 @@ export default function PortalLayout() {
         {/* Mobile Nav */}
         <nav
           aria-label="Menu utama (ponsel)"
-          className="mx-auto grid max-w-7xl grid-cols-6 gap-0.5 px-2 pb-2.5 xl:hidden"
+          className="mx-auto grid max-w-7xl grid-cols-7 gap-0.5 px-1.5 pb-2.5 xl:hidden"
         >
           {navItems.map((item) => {
             const aktif = !item.segera && isActive(item.href);

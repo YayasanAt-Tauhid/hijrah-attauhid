@@ -5,7 +5,7 @@ import { withAuthTimeout } from "@/lib/authTimeout";
 import { clearAllSpmbAdminDrafts } from "@/lib/spmbAdminDraft";
 import { canAccess, isConfigurableRole, type PermissionKey } from "@/lib/permissions";
 
-export type UserRole = "admin" | "admin_tu" | "kepala_sekolah" | "guru" | "keuangan" | "siswa" | "pustakawan" | "kasir" | "ortu" | "sekretaris_yayasan" | "bendahara";
+export type UserRole = "admin" | "admin_tu" | "kepala_sekolah" | "guru" | "keuangan" | "siswa" | "pustakawan" | "kasir" | "ortu" | "sekretaris_yayasan" | "bendahara" | "laundry_petugas" | "laundry_kasir" | "laundry_mitra";
 type SignInResult = { error: string | null; role?: UserRole | null };
 interface AuthState {
   user: User | null;

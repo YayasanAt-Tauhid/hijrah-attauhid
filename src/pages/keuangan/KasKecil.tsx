@@ -304,7 +304,7 @@ export default function KasKecil() {
           title="Belum Diisi Ulang"
           value={formatRupiah(saldo?.pending ?? 0)}
           icon={AlertCircle}
-          color={pendingCount > 0 ? "warning" : "default"}
+          color={pendingCount > 0 ? "warning" : undefined}
         />
       </div>
 

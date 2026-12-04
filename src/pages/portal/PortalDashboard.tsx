@@ -9,8 +9,11 @@ import {
   ChevronRight,
   CreditCard,
   GraduationCap,
+  LayoutGrid,
+  Shirt,
   Wallet,
 } from "lucide-react";
+import { formatRupiah, PAYABLE_STATUSES, ringkasTagihanLaundry } from "@/lib/laundry";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { getNamaOrtuDariAnak } from "@/lib/ortu";
@@ -30,6 +33,7 @@ const PINTASAN: {
   segera?: boolean;
 }[] = [
   { label: "Riwayat", sub: "Pembayaran", href: "/portal/pembayaran", icon: CreditCard, tint: "bg-blue-100 text-blue-700" },
+  { label: "Layanan", sub: "Laundry & lainnya", href: "/portal/layanan", icon: LayoutGrid, tint: "bg-sky-100 text-sky-700" },
   { label: "Presensi", sub: "Kehadiran", href: "/portal/presensi", icon: CalendarCheck, tint: "bg-amber-100 text-amber-700", segera: true },
   { label: "Nilai", sub: "Per semester", href: "/portal/nilai", icon: GraduationCap, tint: "bg-teal-100 text-teal-700", segera: true },
 ];
@@ -95,6 +99,20 @@ export default function PortalDashboard() {
       // nominal sudah final dari tabel tagihan (dihitung saat tagihan di-generate),
       // tidak perlu dihitung ulang di klien.
       return ((data || []) as any[]).filter(t => t.nominal > 0).length;
+    },
+    enabled: siswaIds.length > 0,
+  });
+
+  // Ringkasan tagihan laundry (layanan terpisah dari biaya pendidikan).
+  const { data: laundry } = useQuery({
+    queryKey: ["portal-laundry-ringkas", siswaIds],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("laundry_orders")
+        .select("status, total_price, wadiah_used, midtrans_order_id")
+        .in("student_id", siswaIds)
+        .in("status", [...PAYABLE_STATUSES]);
+      return ringkasTagihanLaundry(data ?? []);
     },
     enabled: siswaIds.length > 0,
   });
@@ -165,6 +183,26 @@ export default function PortalDashboard() {
         </section>
       </div>
 
+      {laundry && laundry.count > 0 && (
+        <section aria-label="Laundry" className={cn(kartu, "flex items-center gap-3 p-4")}>
+          <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sky-100 text-sky-700">
+            <Shirt className="h-6 w-6" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold leading-snug">Tagihan laundry {formatRupiah(laundry.total)}</p>
+            <p className="text-xs text-muted-foreground">{laundry.count} cucian belum dibayar</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate("/portal/layanan/laundry")}
+            className="flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-bold text-emerald-800 hover:bg-emerald-50"
+          >
+            Lihat
+            <ChevronRight aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </section>
+      )}
+
       {/* Anak */}
       <section aria-labelledby="beranda-anak" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
@@ -223,7 +261,7 @@ export default function PortalDashboard() {
         <h2 id="beranda-pintasan" className="text-[17px] font-extrabold leading-tight">
           Pintasan
         </h2>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {PINTASAN.map((item) => (
             <button
               key={item.href}
