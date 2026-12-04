@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { categoryLabel, useLaundryPrices } from "@/hooks/useLaundry";
 import { laundryCheckout } from "@/server/laundry";
+import { lepasBerurutan, pesanTagihanBerurutan, tagihanSebelumnyaBelumDipilih, urutkanTagihanLaundry } from "@/lib/laundryUrutan";
 import {
   formatQuantity,
   formatRupiah,
@@ -80,7 +81,7 @@ export default function PortalLaundry() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("laundry_orders")
-        .select("id, status, category, weight_kg, item_count, total_price, wadiah_used, laundry_date, midtrans_order_id, notes")
+        .select("id, status, category, weight_kg, item_count, total_price, wadiah_used, laundry_date, midtrans_order_id, notes, created_at")
         .eq("student_id", anakId)
         .in("status", ["MENUNGGU_APPROVAL_MITRA", "DISETUJUI_MITRA", "MENUNGGU_PEMBAYARAN"])
         .order("laundry_date", { ascending: true });
@@ -134,7 +135,7 @@ export default function PortalLaundry() {
   const ringkas = useMemo(() => ringkasTagihanLaundry(orders), [orders]);
   const terpilih = orders.filter((o) => pilih.has(o.id) && isPayable(o));
   const totalPilih = terpilih.reduce((s, o) => s + o.total_price - o.wadiah_used, 0);
-  const bisaDibayar = orders.filter(isPayable);
+  const bisaDibayar = useMemo(() => urutkanTagihanLaundry(orders.filter(isPayable)), [orders]);
 
   const segarkan = () => {
     setPilih(new Set());
@@ -169,13 +170,13 @@ export default function PortalLaundry() {
     setParams(next, { replace: true });
   };
 
-  const toggle = (id: string) =>
-    setPilih((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
+  // Tagihan dibayar berurutan dari yang terlama, seperti biaya sekolah.
+  const toggle = (id: string) => {
+    if (pilih.has(id)) return setPilih(lepasBerurutan(bisaDibayar, pilih, id));
+    const lama = tagihanSebelumnyaBelumDipilih(bisaDibayar, pilih, id);
+    if (lama) return void toast.warning(pesanTagihanBerurutan(lama.laundry_date));
+    setPilih(new Set(pilih).add(id));
+  };
 
   const sibuk = bayarWadiah.isPending || bayarOnline.isPending;
 

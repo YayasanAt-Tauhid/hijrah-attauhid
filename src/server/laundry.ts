@@ -13,6 +13,8 @@ import { laundryOrderId, processLaundryNotification, type LaundryNotification } 
 import { closeGatewaySession, isGatewayPaid, readGatewayStatus } from "./midtransGateway";
 import { namaPetugasPembayaran, PETUGAS_ONLINE, PETUGAS_PORTAL, type RekapKasirLaundryRow } from "@/lib/laundryRekapKasir";
 import { nomorKwitansiSetoran } from "@/lib/laundryKwitansi";
+import { pesanTagihanBerurutan, pilihanMelompat, urutkanTagihanLaundry } from "@/lib/laundryUrutan";
+import { isPayable, PAYABLE_STATUSES } from "@/lib/laundry";
 
 export const LAUNDRY_MANAGERS = ["admin", "bendahara", "keuangan"];
 export const LAUNDRY_STAFF = [...LAUNDRY_MANAGERS, "laundry_petugas", "laundry_kasir"];
@@ -676,6 +678,21 @@ export interface LaundryCheckoutResult {
   amount: number;
 }
 
+/** Tolak pembayaran yang melompati tagihan laundry lebih lama milik siswa yang sama. */
+async function pastikanBerurutan(admin: Admin, ids: string[]): Promise<void> {
+  const { data: dipilih, error } = await admin.from("laundry_orders").select("student_id").in("id", ids);
+  if (error) throw new Error(error.message);
+  const siswaIds = [...new Set((dipilih ?? []).map((o) => o.student_id as string))];
+  if (siswaIds.length !== 1) return; // validasi lain dilakukan RPC
+  const { data: terbuka, error: e2 } = await admin.from("laundry_orders")
+    .select("id, laundry_date, created_at, status, midtrans_order_id")
+    .eq("student_id", siswaIds[0]).in("status", [...PAYABLE_STATUSES]);
+  if (e2) throw new Error(e2.message);
+  const urut = urutkanTagihanLaundry(((terbuka ?? []) as Array<{ id: string; laundry_date: string; created_at: string | null; status: string; midtrans_order_id: string | null }>).filter(isPayable));
+  const lompat = pilihanMelompat(urut, ids);
+  if (lompat) throw new Error(pesanTagihanBerurutan(lompat.laundry_date));
+}
+
 export const laundryCheckout = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .inputValidator((d: { orderIds: string[] }) => d)
@@ -687,6 +704,8 @@ export const laundryCheckout = createServerFn({ method: "POST" })
     if (ids.length === 0) throw new Error("Pilih minimal satu tagihan laundry");
     const serverKey = readEnv("MIDTRANS_SERVER_KEY");
     if (!serverKey) throw new Error("Pembayaran online belum dikonfigurasi");
+
+    await pastikanBerurutan(admin, ids);
 
     const orderId = laundryOrderId();
     const { data: opened, error } = await admin.rpc("laundry_open_midtrans_session", {
