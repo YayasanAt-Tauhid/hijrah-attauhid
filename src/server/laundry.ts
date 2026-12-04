@@ -272,7 +272,7 @@ export const laundryReceipt = createServerFn({ method: "POST" })
       siswa: siswa.get(payment.student_id) ?? null,
       orders: await decorateOrders(admin, (orders ?? []) as unknown as Array<Record<string, unknown>>),
       cashierEmail: (cashier as { email: string | null } | null)?.email ?? null,
-      cashierNama: payment.cashier_id ? petugas.get(payment.cashier_id) ?? null : null,
+      cashierNama: payment.channel === "kasir" && payment.cashier_id ? petugas.get(payment.cashier_id) ?? null : null,
       wadiahBalanceAfter: bal?.balance ?? 0,
     };
   });
