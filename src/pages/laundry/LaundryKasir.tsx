@@ -14,8 +14,10 @@ import { LaundrySiswaPicker } from "@/components/laundry/LaundrySiswaPicker";
 import { LaundryStatusBadge } from "@/components/laundry/LaundryStatusBadge";
 import { CetakKwitansiLaundryDialog } from "@/components/laundry/CetakKwitansiLaundry";
 import { WadiahDepositDialog } from "@/components/laundry/WadiahDepositDialog";
+import { RiwayatPembayaranSiswa, RIWAYAT_PEMBAYARAN_KEY } from "@/components/laundry/RiwayatPembayaranSiswa";
 import { categoryLabel, useLaundryPrices } from "@/hooks/useLaundry";
 import { laundryCashierBills, type SiswaLaundry } from "@/server/laundry";
+import { lepasBerurutan, pesanTagihanBerurutan, tagihanSebelumnyaBelumDipilih, urutkanTagihanLaundry } from "@/lib/laundryUrutan";
 import { cashierBreakdown, formatQuantity, formatRupiah, isPayable, laundryErrorMessage } from "@/lib/laundry";
 
 export default function LaundryKasir() {
@@ -39,7 +41,7 @@ export default function LaundryKasir() {
     queryFn: () => laundryCashierBills({ data: { studentId: siswa!.id } }),
   });
 
-  const payable = useMemo(() => (bills?.orders ?? []).filter(isPayable), [bills]);
+  const payable = useMemo(() => urutkanTagihanLaundry((bills?.orders ?? []).filter(isPayable)), [bills]);
   const waiting = (bills?.orders ?? []).filter((o) => !isPayable(o));
   const totalBill = payable.filter((o) => selected.has(o.id)).reduce((s, o) => s + o.total_price - o.wadiah_used, 0);
 
@@ -66,6 +68,7 @@ export default function LaundryKasir() {
     setCash(""); setRoundDown(false); setChangeToWadiah(false); setMethod("tunai");
     void qc.invalidateQueries({ queryKey: ["laundry_cashier_bills"] });
     void qc.invalidateQueries({ queryKey: ["laundry_orders"] });
+    void qc.invalidateQueries({ queryKey: [RIWAYAT_PEMBAYARAN_KEY] });
   };
 
   const bayar = async () => {
@@ -93,7 +96,7 @@ export default function LaundryKasir() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Kasir Laundry</h1>
-          <p className="text-sm text-muted-foreground">Terima pembayaran tagihan laundry dan setoran saldo Wadiah.</p>
+          <p className="text-sm text-muted-foreground">Terima pembayaran tagihan laundry dan setoran saldo Wadiah, serta cetak ulang kwitansi.</p>
         </div>
         {siswa && (
           <Button variant="outline" onClick={() => setDepositOpen(true)}><Wallet className="mr-2 h-4 w-4" />Setor Wadiah</Button>
@@ -111,7 +114,10 @@ export default function LaundryKasir() {
         <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">Tagihan belum dibayar</CardTitle>
+              <div>
+                <CardTitle className="text-base">Tagihan belum dibayar</CardTitle>
+                <p className="text-xs text-muted-foreground">Dibayar berurutan dari cucian terlama.</p>
+              </div>
               <span className="text-sm text-muted-foreground">Saldo Wadiah: <b>{formatRupiah(bills?.wadiahBalance)}</b></span>
             </CardHeader>
             <CardContent className="space-y-2">
@@ -126,7 +132,10 @@ export default function LaundryKasir() {
               {payable.map((o) => (
                 <label key={o.id} className="flex items-center gap-3 rounded-md px-1 py-1.5 text-sm hover:bg-muted/50">
                   <Checkbox checked={selected.has(o.id)} onCheckedChange={() => {
-                    const n = new Set(selected); if (n.has(o.id)) n.delete(o.id); else n.add(o.id); setSelected(n);
+                    if (selected.has(o.id)) return setSelected(lepasBerurutan(payable, selected, o.id));
+                    const lama = tagihanSebelumnyaBelumDipilih(payable, selected, o.id);
+                    if (lama) return void toast.warning(pesanTagihanBerurutan(lama.laundry_date));
+                    setSelected(new Set(selected).add(o.id));
                   }} />
                   <span className="w-24 shrink-0 text-muted-foreground">{new Date(o.laundry_date + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span>
                   <span className="flex-1">{categoryLabel(prices, o.category)} · {formatQuantity(o)}</span>
@@ -207,6 +216,8 @@ export default function LaundryKasir() {
           </Card>
         </div>
       )}
+
+      {siswa && <RiwayatPembayaranSiswa studentId={siswa.id} onKwitansi={setReceiptId} />}
 
       {siswa && (
         <WadiahDepositDialog open={depositOpen} onOpenChange={setDepositOpen} siswa={siswa}
