@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ringkasLabaRugi, susunJurnalPenutup, type AkunPenutup } from "./jurnalPenutup";
+import { ringkasLabaRugi, susunJurnalPenutup, syaratWaktuTutupBuku, type AkunPenutup } from "./jurnalPenutup";
 
 const akun = (over: Partial<AkunPenutup> & Pick<AkunPenutup, "id" | "jenis">): AkunPenutup => ({
   nama: `Akun ${over.id}`, saldo_normal: over.jenis === "pendapatan" ? "K" : "D",
@@ -106,5 +106,23 @@ describe("ringkasLabaRugi", () => {
       akun({ id: "gaji", jenis: "beban", totalDebit: 300 }),
     ]);
     expect(hasil).toEqual({ totalPendapatan: 800, totalBeban: 300, labaRugi: 500 });
+  });
+});
+
+describe("syaratWaktuTutupBuku: tombol baru aktif setelah tahun buku berakhir (WIB)", () => {
+  const akhir = "2026-12-31";
+  it("sebelum 31 Des ditolak, dengan tanggal mulai boleh", () => {
+    const r = syaratWaktuTutupBuku(akhir, new Date("2026-12-04T08:00:00Z"));
+    expect(r.boleh).toBe(false);
+    expect(r.bolehMulai).toBe("2027-01-01");
+  });
+  it("pada 31 Des pun masih ditolak (transaksi hari itu bisa masih masuk)", () => {
+    expect(syaratWaktuTutupBuku(akhir, new Date("2026-12-31T16:59:00Z")).boleh).toBe(false); // 23.59 WIB
+  });
+  it("1 Jan 00.00 WIB sudah boleh walau di UTC masih 31 Des", () => {
+    expect(syaratWaktuTutupBuku(akhir, new Date("2026-12-31T17:00:00Z")).boleh).toBe(true);
+  });
+  it("beberapa bulan kemudian tetap boleh (seperti tutup buku 2025 di Juni 2026)", () => {
+    expect(syaratWaktuTutupBuku("2025-12-31", new Date("2026-06-10T03:00:00Z")).boleh).toBe(true);
   });
 });

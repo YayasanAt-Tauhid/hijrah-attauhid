@@ -90,3 +90,20 @@ export function susunJurnalPenutup(akun: AkunPenutup[], { akunEkuitasId, label, 
     totalKredit: sen(baris.reduce((s, b) => s + b.kredit, 0)),
   };
 }
+
+/** Tanggal kalender (YYYY-MM-DD) di zona WIB. */
+function tanggalWib(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+/**
+ * Tutup buku baru boleh diproses setelah tahun buku berakhir (mulai sehari sesudah
+ * tanggal_selesai, menurut WIB). Saldo penutup diambil saat tombol ditekan dan unit
+ * pendidikan langsung terkunci, sehingga menutup lebih awal membuat transaksi sisa
+ * tahun tidak ikut terhitung dan ditolak. Jurnal penutup tetap bertanggal tanggal_selesai.
+ */
+export function syaratWaktuTutupBuku(tanggalSelesai: string, sekarang: Date = new Date()) {
+  const [y, m, d] = tanggalSelesai.slice(0, 10).split("-").map(Number);
+  const bolehMulai = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  return { boleh: tanggalWib(sekarang) >= bolehMulai, bolehMulai };
+}

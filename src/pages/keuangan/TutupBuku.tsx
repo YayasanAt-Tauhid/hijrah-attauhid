@@ -13,7 +13,7 @@ import { useRekonRekeningAntar, type PeriodeFilter } from "@/hooks/useISAK35";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAkrualLog } from "@/hooks/useAkrualLog";
 import { akrualChecklistStatus } from "@/lib/akrualLog";
-import { ringkasLabaRugi, susunJurnalPenutup } from "@/lib/jurnalPenutup";
+import { ringkasLabaRugi, susunJurnalPenutup, syaratWaktuTutupBuku } from "@/lib/jurnalPenutup";
 import { toast } from "sonner";
 import { Lock, AlertTriangle, TrendingUp, TrendingDown, DollarSign, History, GraduationCap, Briefcase, ClipboardCheck, CheckCircle2 } from "lucide-react";
 import { StatsCard } from "@/components/shared/StatsCard";
@@ -260,10 +260,15 @@ function TutupBukuPanel({ unitKey, tahunId }: { unitKey: UnitKey; tahunId: strin
   // Unit Usaha & Dana bersifat opsional — bisa tutup buku kapan saja
   // meskipun tahun ajaran sudah dikunci oleh proses tutup buku Unit Pendidikan.
   const isTADitutup = selectedTA?.ditutup === true && unitKey === "unit_pendidikan";
+  const waktu = selectedTA ? syaratWaktuTutupBuku(selectedTA.tanggal_selesai) : null;
+  const tglTanggal = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
 
   const tutupBukuMutation = useMutation({
     mutationFn: async () => {
       if (!saldoAkun?.length || !selectedTA) throw new Error("Data tidak lengkap");
+      const cekWaktu = syaratWaktuTutupBuku(selectedTA.tanggal_selesai);
+      if (!cekWaktu.boleh) throw new Error(`Tutup buku ${selectedTA.nama} baru bisa diproses mulai ${tglTanggal(cekWaktu.bolehMulai)}.`);
       if (!hasAkunEkuitas) throw new Error("Akun Aset Neto Tidak Terikat belum dikonfigurasi. Atur di Keuangan → Referensi Keuangan → Pengaturan Akun.");
 
       const akunEkuitasId = akunAsetNeto.akun_id;
@@ -438,12 +443,28 @@ function TutupBukuPanel({ unitKey, tahunId }: { unitKey: UnitKey; tahunId: strin
         </Card>
       )}
 
+      {waktu && !waktu.boleh && (
+        <Card className="border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30">
+          <CardContent className="pt-6 flex items-start gap-3">
+            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="text-sm">
+              <p className="font-medium">Tahun buku {selectedTA?.nama} belum berakhir</p>
+              <p className="text-muted-foreground">
+                Tombol tutup buku aktif mulai {tglTanggal(waktu.bolehMulai)}. Jurnal penutup tetap bertanggal{" "}
+                {tglTanggal(selectedTA!.tanggal_selesai.slice(0, 10))}, jadi tidak perlu terburu-buru: tunggu sampai
+                semua transaksi akhir tahun sudah masuk dan dicocokkan.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="flex justify-end">
         <Button
           variant="destructive"
           size="lg"
           onClick={() => setShowConfirm(true)}
-          disabled={tutupBukuMutation.isPending || !saldoAkun?.length || !hasAkunEkuitas}
+          disabled={tutupBukuMutation.isPending || !saldoAkun?.length || !hasAkunEkuitas || !waktu?.boleh}
         >
           <Lock className="h-4 w-4 mr-2" />
           {tutupBukuMutation.isPending ? "Memproses..." : `Proses Tutup Buku — ${cfg.label}`}
