@@ -48,6 +48,17 @@ export function canOpenLaundryPath(role: Peran, pathname: string): boolean {
   return false;
 }
 
+/**
+ * Tujuan pengalihan penjaga rute /laundry, atau null bila boleh tampil.
+ * Lokasi yang dibaca penjaga adalah lokasi global: saat pengguna pindah keluar
+ * dari /laundry, penjaga masih sempat dirender dengan path tujuan. Path di luar
+ * /laundry bukan urusan penjaga ini, jadi tidak boleh dialihkan balik.
+ */
+export function laundryGuardRedirect(role: Peran, pathname: string): "/laundry" | "/unauthorized" | null {
+  if (!laundryRoleBolehBuka(pathname) || canOpenLaundryPath(role, pathname)) return null;
+  return canOpenLaundryPath(role, "/laundry") ? "/laundry" : "/unauthorized";
+}
+
 /** Peran khusus laundry dikurung di /laundry. */
 export function laundryRoleBolehBuka(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "") || "/";
