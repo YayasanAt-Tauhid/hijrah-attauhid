@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canOpenLaundryPath,
+  laundryGuardRedirect,
   cashierBreakdown,
   estimateOrder,
   isLaundryOnlyRole,
@@ -97,5 +98,18 @@ describe("ringkasan tagihan portal", () => {
   });
   it("kosong", () => {
     expect(ringkasTagihanLaundry([])).toEqual({ count: 0, total: 0, pendingOnline: 0 });
+  });
+});
+
+describe("laundryGuardRedirect", () => {
+  it("tidak menahan navigasi keluar dari /laundry", () => {
+    expect(laundryGuardRedirect("admin", "/")).toBeNull();
+    expect(laundryGuardRedirect("keuangan", "/keuangan/pembayaran")).toBeNull();
+    expect(laundryGuardRedirect("laundry_petugas", "/")).toBeNull();
+  });
+  it("mengarahkan halaman /laundry yang tidak boleh dibuka", () => {
+    expect(laundryGuardRedirect("admin", "/laundry/kasir")).toBeNull();
+    expect(laundryGuardRedirect("laundry_petugas", "/laundry/kasir")).toBe("/laundry");
+    expect(laundryGuardRedirect("guru", "/laundry")).toBe("/unauthorized");
   });
 });
