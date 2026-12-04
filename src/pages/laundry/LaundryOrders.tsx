@@ -12,11 +12,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { laundryListOrders, type LaundryOrderRow } from "@/server/laundry";
 import { LaundryStatusBadge } from "@/components/laundry/LaundryStatusBadge";
 import { categoryLabel, useLaundryPartners, useLaundryPrices } from "@/hooks/useLaundry";
+import { useLaundryRole } from "@/hooks/useLaundryRole";
 import {
   canCreateLaundryOrder, canReviewLaundryOrder, formatQuantity, formatRupiah, laundryErrorMessage,
 } from "@/lib/laundry";
@@ -33,7 +33,7 @@ const STATUS_FILTERS = [
 type Aksi = { jenis: "tolak"; ids: string[] } | { jenis: "batal"; id: string } | null;
 
 export default function LaundryOrders() {
-  const { role } = useAuth();
+  const role = useLaundryRole();
   const qc = useQueryClient();
   const isMitra = role === "laundry_mitra";
   const [status, setStatus] = useState(isMitra ? "MENUNGGU_APPROVAL_MITRA" : "SEMUA");

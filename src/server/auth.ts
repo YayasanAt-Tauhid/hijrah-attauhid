@@ -15,6 +15,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { isConfigurableRole, type PermissionKey } from "@/lib/permissions";
+import { matchAllowedRole } from "@/lib/peranTambahan";
 
 /** Error dengan penanda agar pesan otentikasi konsisten. */
 export class UnauthorizedError extends Error {
@@ -79,7 +80,8 @@ export function requireContext(context: unknown): AuthContext {
 
 /**
  * Pastikan user punya salah satu peran yang diizinkan.
- * Melempar ForbiddenError bila tidak. Mengembalikan role user.
+ * Peran tambahan (unit usaha) ikut dihitung. Melempar ForbiddenError bila tidak.
+ * Mengembalikan peran yang cocok.
  */
 export async function requireRole(
   admin: SupabaseClient<Database>,
@@ -88,14 +90,15 @@ export async function requireRole(
 ): Promise<string> {
   const { data: profile } = await admin
     .from("users_profile")
-    .select("role")
+    .select("role, peran_tambahan")
     .eq("id", userId)
     .single();
 
-  if (!profile || !roles.includes(profile.role)) {
+  const role = matchAllowedRole(profile, roles);
+  if (!role) {
     throw new ForbiddenError();
   }
-  return profile.role;
+  return role;
 }
 
 interface PermissionLookup {

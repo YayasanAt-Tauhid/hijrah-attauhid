@@ -4726,6 +4726,7 @@ export type Database = {
           email: string | null
           id: string
           pegawai_id: string | null
+          peran_tambahan: string[]
           role: string | null
           siswa_id: string | null
         }
@@ -4736,6 +4737,7 @@ export type Database = {
           email?: string | null
           id: string
           pegawai_id?: string | null
+          peran_tambahan?: string[]
           role?: string | null
           siswa_id?: string | null
         }
@@ -4746,6 +4748,7 @@ export type Database = {
           email?: string | null
           id?: string
           pegawai_id?: string | null
+          peran_tambahan?: string[]
           role?: string | null
           siswa_id?: string | null
         }

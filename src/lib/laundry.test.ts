@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canOpenLaundryPath,
   laundryGuardRedirect,
+  effectiveLaundryRole,
   cashierBreakdown,
   estimateOrder,
   isLaundryOnlyRole,
@@ -111,5 +112,22 @@ describe("laundryGuardRedirect", () => {
     expect(laundryGuardRedirect("admin", "/laundry/kasir")).toBeNull();
     expect(laundryGuardRedirect("laundry_petugas", "/laundry/kasir")).toBe("/laundry");
     expect(laundryGuardRedirect("guru", "/laundry")).toBe("/unauthorized");
+  });
+});
+
+describe("effectiveLaundryRole (peran tambahan)", () => {
+  it("peran utama laundry atau pengelola tetap dipakai", () => {
+    expect(effectiveLaundryRole("admin", ["laundry_kasir"])).toBe("admin");
+    expect(effectiveLaundryRole("laundry_mitra", [])).toBe("laundry_mitra");
+  });
+  it("kasir sekolah dengan peran tambahan Kasir Laundry", () => {
+    expect(effectiveLaundryRole("kasir", ["laundry_kasir"])).toBe("laundry_kasir");
+    expect(effectiveLaundryRole("guru", ["laundry_petugas", "laundry_kasir"])).toBe("laundry_kasir");
+    expect(effectiveLaundryRole("guru", ["laundry_mitra", "laundry_petugas"])).toBe("laundry_petugas");
+  });
+  it("tanpa peran laundry", () => {
+    expect(effectiveLaundryRole("kasir", [])).toBeNull();
+    expect(effectiveLaundryRole("kasir", undefined)).toBeNull();
+    expect(effectiveLaundryRole(null, ["bukan_peran"])).toBeNull();
   });
 });

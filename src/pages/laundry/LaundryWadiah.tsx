@@ -10,10 +10,10 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { WadiahDepositDialog } from "@/components/laundry/WadiahDepositDialog";
 import { laundryWadiahHistory, laundryWadiahList, type SiswaLaundry, type WadiahTx } from "@/server/laundry";
+import { useLaundryRole } from "@/hooks/useLaundryRole";
 import { formatRupiah, isLaundryManager, laundryErrorMessage, laundryMethodLabel } from "@/lib/laundry";
 
 const JENIS: Record<string, string> = {
@@ -27,7 +27,7 @@ const JENIS: Record<string, string> = {
 };
 
 export default function LaundryWadiah() {
-  const { role } = useAuth();
+  const role = useLaundryRole();
   const qc = useQueryClient();
   const [onlyPositive, setOnlyPositive] = useState(true);
   const [cari, setCari] = useState("");
