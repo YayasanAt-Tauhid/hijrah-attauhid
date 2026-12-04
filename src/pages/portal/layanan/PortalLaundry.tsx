@@ -117,7 +117,7 @@ export default function PortalLaundry() {
         .select("id, category, weight_kg, item_count, total_price, laundry_date, paid_at, payment_method")
         .eq("student_id", anakId)
         .in("status", ["DIBAYAR", "SELESAI"])
-        .order("paid_at", { ascending: false, nullsFirst: false })
+        .order("laundry_date", { ascending: false })
         .limit(50);
       if (error) throw error;
       return data ?? [];
