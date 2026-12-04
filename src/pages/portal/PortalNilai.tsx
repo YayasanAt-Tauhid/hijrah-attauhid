@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronDown, GraduationCap } from "lucide-react";
 import { PortalHero } from "@/components/portal/PortalHero";
 import { AnakChips, AnakInfo } from "@/components/portal/AnakChips";
+import { usePortalAnak } from "@/hooks/usePortalAnak";
 import { formatRataRata, rataRataNilai } from "@/lib/portalAkademik";
 import { cn } from "@/lib/utils";
 
@@ -13,22 +13,11 @@ const kartu = "rounded-[1.125rem] border bg-card shadow-sm";
 const NILAI_TUNTAS = 70;
 
 export default function PortalNilai() {
-  const { user } = useAuth();
   const [selectedSiswa, setSelectedSiswa] = useState("");
 
-  const { data: anakList = [] } = useQuery({
-    queryKey: ["portal-anak-nilai", user?.id],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("ortu_siswa")
-        .select("siswa_id, siswa:siswa_id (id, nama, nis)")
-        .eq("user_id", user!.id);
-      return data || [];
-    },
-    enabled: !!user,
-  });
+  const { data: anakList = [] } = usePortalAnak();
 
-  const effectiveSiswa = selectedSiswa || anakList[0]?.siswa_id || "";
+  const effectiveSiswa = selectedSiswa || anakList[0]?.id || "";
 
   const { data: nilai = [], isLoading } = useQuery({
     queryKey: ["portal-nilai", effectiveSiswa],
@@ -57,9 +46,8 @@ export default function PortalNilai() {
     return acc;
   }, {} as Record<string, any[]>);
 
-  const selectedAnak = anakList.find((a: any) => a.siswa_id === effectiveSiswa);
-  const siswaInfo = selectedAnak?.siswa as any;
-  const pilihanAnak = anakList.map((a: any) => ({ id: a.siswa_id, nama: a.siswa?.nama ?? "-" }));
+  const siswaInfo = anakList.find((a) => a.id === effectiveSiswa);
+  const pilihanAnak = anakList;
   const periodeList = Object.entries(grouped) as [string, any[]][];
 
   return (
@@ -73,7 +61,7 @@ export default function PortalNilai() {
       {anakList.length > 1 ? (
         <AnakChips anak={pilihanAnak} selectedId={effectiveSiswa} onSelect={setSelectedSiswa} />
       ) : (
-        siswaInfo && <AnakInfo nama={siswaInfo.nama} nis={siswaInfo.nis} />
+        siswaInfo && <AnakInfo nama={siswaInfo.nama} nis={siswaInfo.nis} kelas={siswaInfo.kelas} />
       )}
 
       {isLoading ? (

@@ -59,7 +59,20 @@ describe("AnakChips", () => {
   });
 });
 
+describe("AnakChips dengan kelas", () => {
+  it("menampilkan kelas di samping nama", () => {
+    render(<AnakChips anak={[{ id: "a", nama: "Ahmad Fauzi", kelas: "7A" }, { id: "b", nama: "Siti", kelas: null }]} selectedId="a" onSelect={() => {}} />);
+    expect(screen.getByRole("button", { name: /Ahmad Fauzi · 7A/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^S?I?\s*Siti$/ })).toBeInTheDocument();
+  });
+});
+
 describe("AnakInfo", () => {
+  it("menampilkan kelas bila ada", () => {
+    render(<AnakInfo nama="Ahmad Fauzi" nis="20240117" kelas="7A" />);
+    expect(screen.getByText("NIS 20240117 · Kelas 7A")).toBeInTheDocument();
+  });
+
   it("menampilkan nama dan NIS anak tunggal", () => {
     render(<AnakInfo nama="Ahmad Fauzi" nis="20240117" />);
     expect(screen.getByText("Ahmad Fauzi")).toBeInTheDocument();

@@ -9,7 +9,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware, requireContext, requireRole } from "./auth";
 import { createAdminClient, readEnv } from "./supabase";
-import { laundryOrderId } from "./laundryMidtrans";
+import { laundryOrderId, processLaundryNotification, type LaundryNotification } from "./laundryMidtrans";
+import { closeGatewaySession, isGatewayPaid, readGatewayStatus } from "./midtransGateway";
 import { PETUGAS_ONLINE, PETUGAS_PORTAL, type RekapKasirLaundryRow } from "@/lib/laundryRekapKasir";
 import { nomorKwitansiSetoran } from "@/lib/laundryKwitansi";
 
@@ -704,4 +705,112 @@ export const laundryMitraUsers = createServerFn({ method: "POST" })
       .or("role.eq.laundry_mitra,peran_tambahan.cs.{laundry_mitra}").order("email");
     if (error) throw new Error(error.message);
     return data ?? [];
+  });
+
+// ─── Pembayaran online tertunda (portal orang tua) ───────────────────────────
+
+export interface LaundryPendingOnline {
+  order_id: string;
+  amount: number;
+  order_count: number;
+  created_at: string;
+  /** false bila halaman Midtrans sudah lewat 24 jam; hanya bisa dibatalkan. */
+  can_resume: boolean;
+}
+
+const BATAS_SESI_MS = 24 * 3600 * 1000;
+
+async function sesiOrtu(admin: Admin, userId: string, orderId: string) {
+  const { data: sesi, error } = await admin.from("laundry_midtrans_sessions")
+    .select("order_id, user_id, student_id, status, amount, snap_token, redirect_url, created_at")
+    .eq("order_id", orderId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!sesi) throw new Error("Pembayaran online tidak ditemukan");
+  if (sesi.user_id !== userId) {
+    const { data: ortu } = await admin.rpc("is_ortu_of", { p_user_id: userId, p_siswa_id: sesi.student_id });
+    if (!ortu) throw new Error("Akses ditolak");
+  }
+  return sesi;
+}
+
+/** Pembayaran online Laundry yang masih menunggu, untuk satu anak. */
+export const laundryPendingOnline = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .inputValidator((d: { studentId: string }) => d)
+  .handler(async ({ data, context }): Promise<LaundryPendingOnline[]> => {
+    const admin = createAdminClient();
+    const userId = requireContext(context).userId;
+    await requireRole(admin, userId, ["ortu"]);
+    const { data: ortu } = await admin.rpc("is_ortu_of", { p_user_id: userId, p_siswa_id: data.studentId });
+    if (!ortu) throw new Error("Akses ditolak");
+    const { data: rows, error } = await admin.from("laundry_midtrans_sessions")
+      .select("order_id, amount, laundry_order_ids, created_at, redirect_url")
+      .eq("student_id", data.studentId).eq("status", "pending").order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return (rows ?? []).map((r) => ({
+      order_id: r.order_id,
+      amount: r.amount,
+      order_count: r.laundry_order_ids?.length ?? 0,
+      created_at: r.created_at,
+      can_resume: !!r.redirect_url && Date.now() - Date.parse(r.created_at) < BATAS_SESI_MS,
+    }));
+  });
+
+/** Buka lagi halaman Midtrans yang sama untuk pembayaran tertunda. */
+export const laundryResumeCheckout = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .inputValidator((d: { orderId: string }) => d)
+  .handler(async ({ data, context }): Promise<{ redirect_url: string }> => {
+    const admin = createAdminClient();
+    const userId = requireContext(context).userId;
+    await requireRole(admin, userId, ["ortu"]);
+    const sesi = await sesiOrtu(admin, userId, data.orderId);
+    if (sesi.status !== "pending") throw new Error("Pembayaran ini sudah tidak menunggu. Muat ulang halaman.");
+    if (!sesi.redirect_url || Date.now() - Date.parse(sesi.created_at) >= BATAS_SESI_MS) {
+      throw new Error("Batas waktu pembayaran ini sudah habis. Batalkan, lalu bayar ulang.");
+    }
+    const key = readEnv("MIDTRANS_SERVER_KEY");
+    if (key) {
+      const st = await readGatewayStatus(sesi.order_id, key).catch(() => null);
+      if (isGatewayPaid(st)) {
+        await processLaundryNotification(admin, st as unknown as LaundryNotification);
+        throw new Error("Pembayaran ini sudah berhasil. Muat ulang halaman.");
+      }
+    }
+    return { redirect_url: sesi.redirect_url };
+  });
+
+/**
+ * Batalkan pembayaran online tertunda: tutup halaman dan kode bayar di Midtrans,
+ * lalu lepaskan cucian supaya bisa dipilih lagi. Bila ternyata sudah dibayar,
+ * pembayaran dicatat dan pembatalan ditolak.
+ */
+export const laundryCancelCheckout = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .inputValidator((d: { orderId: string }) => d)
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const admin = createAdminClient();
+    const userId = requireContext(context).userId;
+    await requireRole(admin, userId, ["ortu"]);
+    const sesi = await sesiOrtu(admin, userId, data.orderId);
+    if (sesi.status !== "pending") return { ok: true };
+    const key = readEnv("MIDTRANS_SERVER_KEY");
+    if (!key) throw new Error("Pembayaran online belum dikonfigurasi");
+    const catatLunas = async (payload: unknown) => {
+      await processLaundryNotification(admin, payload as LaundryNotification);
+    };
+    if (Date.now() - Date.parse(sesi.created_at) > BATAS_SESI_MS + 10 * 60 * 1000) {
+      // Pembayaran dibuat dengan batas 24 jam, jadi sudah tidak bisa dibayar lagi;
+      // token Midtrans yang kedaluwarsa juga tidak bisa dibatalkan. Cukup pastikan belum lunas.
+      const st = await readGatewayStatus(sesi.order_id, key);
+      if (isGatewayPaid(st)) {
+        await catatLunas(st);
+        throw new Error("Pembayaran ini sudah berhasil. Muat ulang halaman.");
+      }
+    } else {
+      await closeGatewaySession({ order_id: sesi.order_id, snap_token: sesi.snap_token, created_at: sesi.created_at }, key, catatLunas);
+    }
+    const { error } = await admin.rpc("laundry_release_midtrans_session", { p_order_id: sesi.order_id, p_status: "cancelled" });
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });

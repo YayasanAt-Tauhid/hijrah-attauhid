@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Shirt, Wallet, QrCode } from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useSearchParams } from "@/lib/router-compat";
 import { PortalHero } from "@/components/portal/PortalHero";
-import { AnakChips } from "@/components/portal/AnakChips";
+import { AnakChips, AnakInfo } from "@/components/portal/AnakChips";
+import { usePortalAnak } from "@/hooks/usePortalAnak";
+import { LaundryPembayaranTertunda } from "@/components/portal/LaundryPembayaranTertunda";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -41,7 +42,6 @@ const tanggal = (d: string) =>
   new Date(d.length === 10 ? d + "T00:00:00" : d).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 
 export default function PortalLaundry() {
-  const { user } = useAuth();
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
@@ -50,17 +50,24 @@ export default function PortalLaundry() {
   const [pilih, setPilih] = useState<Set<string>>(new Set());
   const { data: prices } = useLaundryPrices();
 
-  const { data: anak = [] } = useQuery({
-    queryKey: ["portal-laundry-anak", user?.id],
-    enabled: !!user,
+  const { data: semuaAnak = [], isLoading: memuatAnak } = usePortalAnak();
+  // Hanya anak yang memakai Laundry: pernah order atau punya saldo/riwayat Wadiah.
+  const { data: anak = [], isLoading: memuatPemakai } = useQuery({
+    queryKey: ["portal-laundry-anak", semuaAnak.map((a) => a.id).join(",")],
+    enabled: semuaAnak.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase.from("ortu_siswa").select("siswa:siswa_id (id, nama)").eq("user_id", user!.id);
-      if (error) throw error;
-      return ((data ?? []) as unknown as { siswa: { id: string; nama: string } | null }[])
-        .map((r) => r.siswa)
-        .filter((s): s is { id: string; nama: string } => !!s);
+      const ids = semuaAnak.map((a) => a.id);
+      const [order, saldo, wadiah] = await Promise.all([
+        Promise.all(ids.map((id) => supabase.from("laundry_orders").select("id", { count: "exact", head: true }).eq("student_id", id))),
+        supabase.from("laundry_wadiah_balances").select("student_id").in("student_id", ids),
+        Promise.all(ids.map((id) => supabase.from("laundry_wadiah_transactions").select("id", { count: "exact", head: true }).eq("student_id", id))),
+      ]);
+      const pakai = new Set<string>((saldo.data ?? []).map((r) => r.student_id));
+      ids.forEach((id, i) => { if ((order[i].count ?? 0) > 0 || (wadiah[i].count ?? 0) > 0) pakai.add(id); });
+      return semuaAnak.filter((a) => pakai.has(a.id));
     },
   });
+  const anakTerpilih = anak.find((a) => a.id === anakId);
 
   useEffect(() => {
     if (!anakId && anak.length > 0) setAnakId(anak[0].id);
@@ -131,7 +138,7 @@ export default function PortalLaundry() {
 
   const segarkan = () => {
     setPilih(new Set());
-    for (const k of ["portal-laundry-orders", "portal-laundry-saldo", "portal-laundry-wadiah", "portal-laundry-riwayat", "portal-laundry-ringkas"]) {
+    for (const k of ["portal-laundry-orders", "portal-laundry-saldo", "portal-laundry-wadiah", "portal-laundry-riwayat", "portal-laundry-ringkas", "portal-laundry-tertunda"]) {
       void qc.invalidateQueries({ queryKey: [k] });
     }
   };
@@ -176,11 +183,19 @@ export default function PortalLaundry() {
     <div className="mx-auto w-full max-w-3xl space-y-5 animate-fade-in">
       <PortalHero title="Laundry" subtitle="Tagihan cucian, saldo Wadiah, dan riwayat pembayaran" icon={Shirt} />
 
-      {anak.length === 0 ? (
+      {memuatAnak || (semuaAnak.length > 0 && memuatPemakai) ? (
+        <p className="text-sm text-muted-foreground">Memuat…</p>
+      ) : semuaAnak.length === 0 ? (
         <p className={cn(kartu, "p-4 text-sm text-muted-foreground")}>Belum ada data anak yang terhubung. Hubungi admin sekolah.</p>
+      ) : anak.length === 0 ? (
+        <p className={cn(kartu, "p-4 text-sm text-muted-foreground")}>Belum ada data laundry untuk anak Anda.</p>
       ) : (
         <>
-          <AnakChips anak={anak} selectedId={anakId} onSelect={setAnakId} />
+          {anak.length > 1 ? (
+            <AnakChips anak={anak} selectedId={anakId} onSelect={setAnakId} />
+          ) : (
+            anakTerpilih && <AnakInfo nama={anakTerpilih.nama} nis={anakTerpilih.nis} kelas={anakTerpilih.kelas} />
+          )}
 
           <section aria-label="Ringkasan laundry" className="grid grid-cols-2 gap-3">
             <div className={cn(kartu, "p-4")}>
@@ -208,11 +223,7 @@ export default function PortalLaundry() {
                   Pembayaran online sedang diproses. Tagihan akan lunas otomatis setelah pembayaran dikonfirmasi.
                 </p>
               )}
-              {ringkas.pendingOnline > 0 && (
-                <p className="text-sm text-muted-foreground">
-                  {ringkas.pendingOnline} cucian sedang menunggu pembayaran online. Bila belum dibayar, tagihan akan bisa dipilih lagi setelah batas waktu habis.
-                </p>
-              )}
+              <LaundryPembayaranTertunda studentId={anakId} onChanged={segarkan} />
               {memuatTagihan && <p className="text-sm text-muted-foreground">Memuat…</p>}
               {!memuatTagihan && orders.length === 0 && (
                 <p className={cn(kartu, "p-4 text-sm text-muted-foreground")}>Tidak ada tagihan laundry.</p>
