@@ -410,8 +410,9 @@ export const laundryCashierRecap = createServerFn({ method: "POST" })
       .gte("paid_at", fromTs).lte("paid_at", toTs).order("paid_at").limit(5000);
     let txQ = admin.from("laundry_wadiah_transactions")
       .select("id, transaction_type, amount, balance_before, balance_after, method, created_at, student_id, processed_by, reverses_id")
-      .in("transaction_type", ["deposit", "reversal"]).gte("created_at", fromTs).lte("created_at", toTs).order("created_at").limit(5000);
-    if (!manager) { payQ = payQ.eq("cashier_id", userId); txQ = txQ.eq("processed_by", userId); }
+      // Transaksi impor dari aplikasi Laundry lama tidak ikut (bukan penerimaan kasir Hijrah).
+      .in("transaction_type", ["deposit", "reversal"]).is("legacy_id", null).gte("created_at", fromTs).lte("created_at", toTs).order("created_at").limit(5000);
+    if (!manager) { payQ = payQ.eq("channel", "kasir").eq("cashier_id", userId); txQ = txQ.eq("processed_by", userId); }
     const [{ data: pays, error: e1 }, { data: txs, error: e2 }] = await Promise.all([payQ, txQ]);
     if (e1) throw new Error(e1.message);
     if (e2) throw new Error(e2.message);
@@ -429,7 +430,7 @@ export const laundryCashierRecap = createServerFn({ method: "POST" })
 
     const [siswa, petugas] = await Promise.all([
       siswaMap(admin, [...(pays ?? []).map((p) => p.student_id), ...txRows.map((t) => t.student_id as string)]),
-      petugasInfoMap(admin, [...(pays ?? []).map((p) => p.cashier_id), ...txRows.map((t) => t.processed_by)]),
+      petugasInfoMap(admin, [...(pays ?? []).map((p) => (p.channel === "kasir" ? p.cashier_id : null)), ...txRows.map((t) => t.processed_by)]),
     ]);
     const namaPetugas = (id: string | null, channel?: string) =>
       id ? petugas.get(id)?.nama ?? "Petugas" : channel === "portal_wadiah" ? PETUGAS_PORTAL : channel === "midtrans" ? PETUGAS_ONLINE : "Tanpa petugas";
@@ -437,11 +438,13 @@ export const laundryCashierRecap = createServerFn({ method: "POST" })
     const all: RekapKasirLaundryRow[] = [
       ...(pays ?? []).map((p) => {
         const s = siswa.get(p.student_id);
+        // Hanya pembayaran di loket yang punya petugas; online/portal dicatat per saluran.
+        const kasirId = p.channel === "kasir" ? p.cashier_id : null;
         return {
           id: p.id, jenis: "pembayaran" as const, waktu: p.paid_at, nomor: p.receipt_number,
           siswa_nama: s?.nama ?? "-", siswa_kelas: s?.kelas ?? null, method: p.method,
           diterima: p.amount_due, wadiah_dipakai: p.wadiah_used,
-          petugas_id: p.cashier_id, petugas_nama: namaPetugas(p.cashier_id, p.channel),
+          petugas_id: kasirId, petugas_nama: namaPetugas(kasirId, p.channel),
         };
       }),
       ...txRows.map((t) => {
@@ -454,7 +457,7 @@ export const laundryCashierRecap = createServerFn({ method: "POST" })
           waktu: t.created_at,
           nomor: nomorKwitansiSetoran(batal && ref ? { id: t.reverses_id as string, created_at: ref.created_at } : t),
           siswa_nama: s?.nama ?? "-", siswa_kelas: s?.kelas ?? null,
-          method: (batal ? ref?.method : t.method) ?? "tunai",
+          method: (batal ? ref?.method : t.method) ?? "-",
           diterima: t.balance_after - t.balance_before, wadiah_dipakai: 0,
           petugas_id: t.processed_by, petugas_nama: namaPetugas(t.processed_by),
         };
