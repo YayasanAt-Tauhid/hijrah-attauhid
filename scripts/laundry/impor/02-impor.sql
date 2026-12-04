@@ -100,12 +100,14 @@ JOIN public.laundry_orders o ON o.id = l.source_id
 WHERE l.source_type = 'order'
 ON CONFLICT (order_id) DO NOTHING;
 
--- 6b. Order lunas s.d. disetor_sampai yang belum ada di setoran: dianggap sudah dibayar ke mitra
---     di luar aplikasi (jurnal manual bendahara 5820). Satu baris setoran per mitra.
+-- 6b. Order disetujui mitra (lunas maupun belum dibayar orang tua) s.d. disetor_sampai yang belum ada
+--     di setoran: dianggap sudah dibayar ke mitra di luar aplikasi (jurnal manual bendahara 5820).
+--     Aplikasi lama menyetor bagian mitra sejak order disetujui (bukan sejak dibayar orang tua),
+--     jadi order yang belum dibayar pun ikut, agar tidak dibayar dua kali ke mitra. Satu baris per mitra.
 CREATE TEMP TABLE _setor_lama ON COMMIT DROP AS
 SELECT o.partner_id, o.id AS order_id, o.vendor_share, o.laundry_date
 FROM public.laundry_orders o
-WHERE o.legacy_id IS NOT NULL AND o.status IN ('DIBAYAR','SELESAI')
+WHERE o.legacy_id IS NOT NULL AND o.status IN ('DIBAYAR','SELESAI','DISETUJUI_MITRA')
   AND o.laundry_date <= current_setting('laundry.disetor_sampai')::date
   AND NOT EXISTS (SELECT 1 FROM public.laundry_partner_settlement_lines l WHERE l.order_id = o.id);
 

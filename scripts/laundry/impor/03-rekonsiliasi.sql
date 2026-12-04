@@ -40,10 +40,10 @@ INSERT INTO _rekon VALUES
      (SELECT count(*) FROM laundry_lama.student_wadiah_balance b WHERE b.balance = (
         SELECT t.balance_after FROM public.laundry_wadiah_transactions t WHERE t.legacy_student_id = b.student_id
         AND t.transaction_type <> 'sedekah' ORDER BY t.created_at DESC, t.id DESC LIMIT 1)), true),
- (17, 'Order lunas yang tercatat sudah disetor ke mitra', NULL,
+ (17, 'Order lama yang tercatat sudah disetor ke mitra', NULL,
      (SELECT count(*) FROM public.laundry_partner_settlement_lines l JOIN public.laundry_orders o ON o.id = l.order_id WHERE o.legacy_id IS NOT NULL), false),
- (18, 'Bagian mitra lunas yang BELUM disetor (Rp)', NULL,
-     (SELECT COALESCE(sum(o.vendor_share),0) FROM public.laundry_orders o WHERE o.status IN ('DIBAYAR','SELESAI')
+ (18, 'Bagian mitra order disetujui yang BELUM disetor (Rp)', NULL,
+     (SELECT COALESCE(sum(o.vendor_share),0) FROM public.laundry_orders o WHERE o.status IN ('DIBAYAR','SELESAI','DISETUJUI_MITRA')
       AND NOT EXISTS (SELECT 1 FROM public.laundry_partner_settlement_lines l WHERE l.order_id = o.id)), false);
 
 SELECT urut, pemeriksaan, lama, hijrah,
