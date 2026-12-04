@@ -366,14 +366,14 @@ BEGIN
     IF NEW.student_id IS NULL THEN
       RAISE EXCEPTION 'Siswa wajib dipilih';
     END IF;
-    SELECT CASE WHEN ks.id IS NULL THEN NULL ELSE k.nama END INTO NEW.class_snapshot
-    FROM public.siswa si
-    LEFT JOIN LATERAL (
-      SELECT ks2.* FROM public.kelas_siswa ks2 WHERE ks2.siswa_id = si.id
-      ORDER BY ks2.created_at DESC NULLS LAST LIMIT 1
-    ) ks ON true
-    LEFT JOIN public.kelas k ON k.id = ks.kelas_id
-    WHERE si.id = NEW.student_id;
+    -- Kelas aktif saat order dibuat (untuk laporan per kelas).
+    SELECT k.nama INTO NEW.class_snapshot
+    FROM public.kelas_siswa ks
+    JOIN public.kelas k ON k.id = ks.kelas_id
+    LEFT JOIN public.tahun_ajaran ta ON ta.id = ks.tahun_ajaran_id
+    WHERE ks.siswa_id = NEW.student_id AND COALESCE(ks.aktif, true)
+    ORDER BY ta.tanggal_mulai DESC NULLS LAST
+    LIMIT 1;
   END IF;
 
   -- Data impor memakai harga tersimpan; selain itu harga dihitung ulang dari tabel.
