@@ -15,14 +15,15 @@ import { FilterToolbar, ActiveFilter } from "@/components/shared/FilterToolbar";
 import { Badge } from "@/components/ui/badge";
 import { useJurnalList, useJurnalPenginput, useJurnalDetail, useCreateJurnal, useUpdateJurnal, useDeleteJurnal, usePostJurnal, useAkunRekening, useKoreksiJurnal, useJurnalDikoreksiIds, fetchJurnalDetailMap } from "@/hooks/useJurnal";
 import { AkunCombobox } from "@/components/shared/AkunCombobox";
+import { JurnalDetailIsi, PenginputCell, TombolPrintJurnal } from "@/components/keuangan/JurnalDetail";
 import { RupiahInput } from "@/components/shared/RupiahInput";
 import { formatRupiah, useLembaga } from "@/hooks/useKeuangan";
 import { StatsCard } from "@/components/shared/StatsCard";
-import { Plus, Eye, Pencil, Trash2, Lock, Send, Search, BookOpen, CheckCircle, FileEdit, RotateCcw, Printer, FileSpreadsheet, Download, Loader2 } from "lucide-react";
+import { Plus, Eye, Pencil, Trash2, Lock, Send, Search, BookOpen, CheckCircle, FileEdit, RotateCcw, FileSpreadsheet, Download, Loader2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   JURNAL_BULK_HEADERS, buildJurnalBulkRows, buildJurnalSingleAoa, downloadAoaCsv, downloadAoaXlsx,
-  isJurnalOtomatis, jurnalSingleFilename, type JurnalCell, type JurnalExportHeader,
+  jurnalSingleFilename, type JurnalCell, type JurnalExportHeader,
 } from "@/lib/jurnalExport";
 import { getErrorMessage } from "@/lib/errorMessage";
 import { toast } from "sonner";
@@ -39,17 +40,6 @@ interface DetailRow {
 const defaultDari = format(new Date(new Date().getFullYear(), new Date().getMonth(), 1), "yyyy-MM-dd");
 const defaultSampai = format(new Date(), "yyyy-MM-dd");
 
-const PenginputCell = ({ nama, referensi }: { nama?: string | null; referensi?: string | null }) => {
-  if (nama) return <>{nama}</>;
-  if (isJurnalOtomatis(referensi)) {
-    return (
-      <Badge variant="outline" className="bg-info/15 text-info border-info/30">
-        Otomatis (Online Payment)
-      </Badge>
-    );
-  }
-  return <>-</>;
-};
 
 export default function JurnalUmum() {
   const [departemenId, setDepartemenId] = useState("");
@@ -242,55 +232,6 @@ export default function JurnalUmum() {
   };
 
   const lembagaNama = lembagaList?.find((l: any) => l.id === departemenId);
-
-  // Cetak detail jurnal via popup terpisah (pola sama dengan printBukti di PortalRiwayat)
-  const printJurnal = (j: any) => {
-    const w = window.open("", "_blank", "width=800,height=650");
-    if (!w) { toast.error("Popup diblokir. Izinkan popup untuk mencetak."); return; }
-    const esc = (s: any) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const rows = (j.details || []).map((d: any) => `
-      <tr>
-        <td>${esc(d.akun_rekening?.kode)} - ${esc(d.akun_rekening?.nama)}</td>
-        <td>${esc(d.keterangan || "-")}</td>
-        <td class="num">${Number(d.debit) > 0 ? formatRupiah(Number(d.debit)) : "-"}</td>
-        <td class="num">${Number(d.kredit) > 0 ? formatRupiah(Number(d.kredit)) : "-"}</td>
-      </tr>`).join("");
-    w.document.write(`
-      <html><head><title>Jurnal ${esc(j.nomor)}</title>
-      <style>
-        body{font-family:sans-serif;padding:24px;color:#111;font-size:13px}
-        h2{margin:0 0 2px}
-        .sub{color:#555;margin:0 0 16px}
-        .meta{margin:4px 0}
-        table{width:100%;border-collapse:collapse;margin-top:12px}
-        th,td{border:1px solid #ccc;padding:6px 8px;text-align:left}
-        th{background:#f0f0f0}
-        .num{text-align:right}
-        tfoot td{font-weight:bold;background:#f7f7f7}
-        .footer{margin-top:32px;font-size:11px;color:#666}
-        @media print{button{display:none}}
-      </style>
-      </head><body>
-      <h2>Detail Jurnal Umum</h2>
-      <p class="sub">Arsip cetak — ${new Date().toLocaleString("id-ID")}</p>
-      <p class="meta"><b>Nomor:</b> ${esc(j.nomor)}</p>
-      <p class="meta"><b>Tanggal:</b> ${format(new Date(j.tanggal), "d MMMM yyyy", { locale: idLocale })}</p>
-      <p class="meta"><b>Status:</b> ${j.status === "posted" ? "Posted" : "Draft"}</p>
-      <p class="meta"><b>Lembaga:</b> ${esc(j.departemen?.kode || "-")}</p>
-      <p class="meta"><b>Diinput Oleh:</b> ${esc(j.penginput?.nama || (isJurnalOtomatis(j.referensi) ? "Otomatis (Online Payment)" : "-"))}</p>
-      <p class="meta"><b>Keterangan:</b> ${esc(j.keterangan)}</p>
-      <table>
-        <thead><tr><th>Akun</th><th>Keterangan</th><th class="num">Debit</th><th class="num">Kredit</th></tr></thead>
-        <tbody>${rows}</tbody>
-        <tfoot><tr><td colspan="2" class="num">Total</td><td class="num">${formatRupiah(Number(j.total_debit) || 0)}</td><td class="num">${formatRupiah(Number(j.total_kredit) || 0)}</td></tr></tfoot>
-      </table>
-      <p class="footer">Dicetak dari aplikasi keuangan untuk keperluan arsip.</p>
-      <br/><button onclick="window.print()">Cetak</button>
-      </body></html>`);
-    w.document.close();
-    w.focus();
-    w.print();
-  };
 
   // Query jurnal IDs that contain a specific akun (when akunFilter is set)
   const { data: jurnalIdsByAkun } = useQuery({
@@ -783,55 +724,17 @@ export default function JurnalUmum() {
         <DialogContent className="max-w-3xl">
           <DialogHeader><DialogTitle>Detail Jurnal</DialogTitle></DialogHeader>
           {viewData && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                <div><span className="text-muted-foreground">Nomor:</span> <span className="font-medium">{viewData.nomor}</span></div>
-                <div><span className="text-muted-foreground">Tanggal:</span> <span className="font-medium">{format(new Date(viewData.tanggal), "d MMMM yyyy", { locale: idLocale })}</span></div>
-                <div><span className="text-muted-foreground">Status:</span> <Badge variant="outline" className={viewData.status === "posted" ? "bg-success/15 text-success border-success/30" : "bg-warning/15 text-warning border-warning/30"}>{viewData.status === "posted" ? "Posted" : "Draft"}</Badge></div>
-                <div><span className="text-muted-foreground">Lembaga:</span> <span className="font-medium">{viewData.departemen?.kode || "-"}</span></div>
-                <div><span className="text-muted-foreground">Diinput Oleh:</span> <span className="font-medium"><PenginputCell nama={(viewData as any).penginput?.nama} referensi={(viewData as any).referensi} /></span></div>
-              </div>
-              <div><span className="text-muted-foreground text-sm">Keterangan:</span> <p className="font-medium">{viewData.keterangan}</p></div>
-              <div className="border rounded-md overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/50">
-                    <tr>
-                      <th className="p-2 text-left">Akun</th>
-                      <th className="p-2 text-left">Keterangan</th>
-                      <th className="p-2 text-right">Debit</th>
-                      <th className="p-2 text-right">Kredit</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {viewData.details?.map((d: any, i: number) => (
-                      <tr key={i} className="border-t">
-                        <td className="p-2">{d.akun_rekening?.kode} - {d.akun_rekening?.nama}</td>
-                        <td className="p-2">{d.keterangan || "-"}</td>
-                        <td className="p-2 text-right">{Number(d.debit) > 0 ? formatRupiah(Number(d.debit)) : "-"}</td>
-                        <td className="p-2 text-right">{Number(d.kredit) > 0 ? formatRupiah(Number(d.kredit)) : "-"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot className="border-t bg-muted/30 font-semibold">
-                    <tr>
-                      <td colSpan={2} className="p-2 text-right">Total</td>
-                      <td className="p-2 text-right">{formatRupiah(Number(viewData.total_debit) || 0)}</td>
-                      <td className="p-2 text-right">{formatRupiah(Number(viewData.total_kredit) || 0)}</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => printJurnal(viewData)}>
-                  <Printer className="h-4 w-4 mr-2" />Print
-                </Button>
+            <JurnalDetailIsi
+              jurnal={viewData}
+              aksi={<>
+                <TombolPrintJurnal jurnal={viewData} />
                 {viewData.status === "draft" && (
                   <Button onClick={() => { postMut.mutate(viewData.id); setViewOpen(false); setViewId(null); }}>
                     <Send className="h-4 w-4 mr-2" />Posting Jurnal
                   </Button>
                 )}
-              </div>
-            </div>
+              </>}
+            />
           )}
         </DialogContent>
       </Dialog>

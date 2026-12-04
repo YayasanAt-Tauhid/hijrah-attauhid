@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { DataTable, DataTableColumn } from "@/components/shared/DataTable";
 import { ExportMenu } from "@/components/shared/ExportMenu";
+import { JurnalDetailDialog, JurnalNomorTombol } from "@/components/keuangan/JurnalDetail";
 import { fetchBukuBesarSemuaRinci, useAkunRekening, useAkunRekeningSemua, useBukuBesar, useBukuBesarRingkasanSemua } from "@/hooks/useJurnal";
 import { useDepartemenGroups } from "@/hooks/useISAK35";
 import { formatRupiah, namaBulan } from "@/hooks/useKeuangan";
@@ -32,7 +33,7 @@ const SEMUA_AKUN = "__semua__";
 
 const tglPendek = (s: string) => format(parseISO(s), "d MMM yyyy", { locale: idLocale });
 
-function MutasiTable({ saldoAwal, rows }: { saldoAwal: number; rows: MutasiBBSaldo[] }) {
+export function MutasiTable({ saldoAwal, rows, onLihatJurnal }: { saldoAwal: number; rows: MutasiBBSaldo[]; onLihatJurnal: (nomor: string) => void }) {
   return (
     <div className="border rounded-md overflow-x-auto">
       <table className="w-full text-sm">
@@ -56,7 +57,7 @@ function MutasiTable({ saldoAwal, rows }: { saldoAwal: number; rows: MutasiBBSal
             <tr key={i} className="border-t">
               <td className="p-2 whitespace-nowrap">{tglPendek(r.tanggal)}</td>
               <td className="p-2 whitespace-nowrap">
-                {r.nomor}{r.tipe !== "normal" ? <span className="ml-1 text-xs text-muted-foreground">({r.tipe})</span> : null}
+                <JurnalNomorTombol nomor={r.nomor} tipe={r.tipe} onLihat={onLihatJurnal} />
               </td>
               <td className="p-2">{r.lembaga}</td>
               <td className="p-2">{r.keterangan}</td>
@@ -80,8 +81,9 @@ function MutasiAkunMalas(props: {
   departemenIds?: string[];
   includePenutup: boolean;
   excludeKoreksi: boolean;
+  onLihatJurnal: (nomor: string) => void;
 }) {
-  const { akun, tglAwal, tglAkhir, departemenIds, includePenutup, excludeKoreksi } = props;
+  const { akun, tglAwal, tglAkhir, departemenIds, includePenutup, excludeKoreksi, onLihatJurnal } = props;
   const { data, isLoading, isError, error } = useBukuBesar(akun.id, tglAwal, tglAkhir, departemenIds, includePenutup, excludeKoreksi);
   const rows = useMemo(
     () => (data ? hitungSaldoBerjalan(data.saldoAwal, data.mutasi, akun.saldo_normal) : []),
@@ -98,7 +100,7 @@ function MutasiAkunMalas(props: {
     return <p className="py-4 text-sm text-destructive">Gagal memuat mutasi akun: {getErrorMessage(error)}</p>;
   }
   if (!data) return null;
-  return <MutasiTable saldoAwal={data.saldoAwal} rows={rows} />;
+  return <MutasiTable saldoAwal={data.saldoAwal} rows={rows} onLihatJurnal={onLihatJurnal} />;
 }
 
 export default function BukuBesar() {
@@ -114,6 +116,7 @@ export default function BukuBesar() {
   const [cari, setCari] = useState("");
   const [hanyaBermutasi, setHanyaBermutasi] = useState(false);
   const [mengekspor, setMengekspor] = useState(false);
+  const [lihatNomor, setLihatNomor] = useState<string | null>(null);
 
   const modeSemua = akunId === SEMUA_AKUN;
 
@@ -218,7 +221,7 @@ export default function BukuBesar() {
   const columns: DataTableColumn<any>[] = [
     { key: "tanggal", label: "Tanggal", render: (v) => v ? format(new Date(v as string), "d MMM yyyy", { locale: idLocale }) : "-" },
     { key: "nomor", label: "No. Jurnal", render: (v, row) => (
-      <span>{v as string}{row.tipe !== "normal" ? <span className="ml-1 text-xs text-muted-foreground">({row.tipe})</span> : null}</span>
+      <span className="whitespace-nowrap"><JurnalNomorTombol nomor={v as string} tipe={row.tipe} onLihat={setLihatNomor} /></span>
     ) },
     { key: "lembaga", label: "Lembaga" },
     { key: "keterangan", label: "Keterangan" },
@@ -524,6 +527,7 @@ export default function BukuBesar() {
                             departemenIds={departemenIds}
                             includePenutup={tampilkanPenutup}
                             excludeKoreksi={sembunyikanKoreksi}
+                            onLihatJurnal={setLihatNomor}
                           />
                         )}
                       </AccordionContent>
@@ -555,6 +559,8 @@ export default function BukuBesar() {
           </CardContent>
         </Card>
       )}
+
+      <JurnalDetailDialog nomor={lihatNomor} onClose={() => setLihatNomor(null)} />
     </div>
   );
 }

@@ -18,6 +18,7 @@ vi.mock("@/hooks/useJurnal", () => ({
   useBukuBesar: m.useBukuBesar,
   useBukuBesarRingkasanSemua: m.useBukuBesarRingkasanSemua,
   fetchBukuBesarSemuaRinci: vi.fn(),
+  useJurnalDetailByNomor: () => ({ data: undefined, isLoading: false, isError: false, error: null }),
 }));
 vi.mock("@/hooks/useISAK35", () => ({
   useDepartemenGroups: () => ({ data: { pendidikanDepts: [], usahaDepts: [], pendidikanIds: [], usahaIds: [] } }),

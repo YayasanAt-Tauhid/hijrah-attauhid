@@ -188,6 +188,33 @@ export function useJurnalDetail(jurnalId?: string) {
   });
 }
 
+// Detail satu jurnal dicari dari nomornya (nomor jurnal unik). Dipakai Buku Besar, yang
+// barisnya hanya membawa nomor jurnal. Hasil null berarti nomor tidak ditemukan.
+export function useJurnalDetailByNomor(nomor?: string | null) {
+  return useQuery({
+    queryKey: ["jurnal", "detail-nomor", nomor],
+    enabled: !!nomor,
+    queryFn: async () => {
+      const { data: jurnal, error: jErr } = await supabase
+        .from("jurnal")
+        .select("*, departemen:departemen_id(nama, kode), penginput:dibuat_oleh(nama)")
+        .eq("nomor", nomor!)
+        .maybeSingle();
+      if (jErr) throw jErr;
+      if (!jurnal) return null;
+
+      const { data: details, error: dErr } = await supabase
+        .from("jurnal_detail")
+        .select("*, akun_rekening:akun_id(kode, nama)")
+        .eq("jurnal_id", (jurnal as any).id)
+        .order("urutan");
+      if (dErr) throw dErr;
+
+      return { ...(jurnal as any), details: details as any[] };
+    },
+  });
+}
+
 // Ambil baris detail banyak jurnal sekaligus (untuk export), dikelompokkan per jurnal_id.
 // Id dipecah per 100 agar URL filter .in() aman, tiap pecahan dipaginasi karena batas 1000 baris.
 export async function fetchJurnalDetailMap(jurnalIds: string[]): Promise<Record<string, JurnalExportDetail[]>> {
