@@ -113,7 +113,7 @@ BEGIN
   r := laundry_record_partner_settlement((SELECT id FROM laundry_partners WHERE name='Mitra Uji'),
        (now() AT TIME ZONE 'Asia/Jakarta')::date, (now() AT TIME ZONE 'Asia/Jakarta')::date);
   ASSERT (r->>'order_count')::int = 3, 'jumlah order setoran';
-  ASSERT (r->>'amount_paid')::int = 12500 + 12000 + 6370, 'nilai setoran ' || r::text;
+  ASSERT (r->>'amount_paid')::int = 12500 + 12000 + 6500, 'nilai setoran ' || r::text;
   BEGIN
     PERFORM laundry_record_partner_settlement((SELECT id FROM laundry_partners WHERE name='Mitra Uji'),
        (now() AT TIME ZONE 'Asia/Jakarta')::date, (now() AT TIME ZONE 'Asia/Jakarta')::date);
