@@ -96,6 +96,25 @@ describe("Buku Besar: satu akun rekening", () => {
   });
 });
 
+describe("Buku Besar: keterangan panjang", () => {
+  it("keterangan dibungkus maksimal 3 baris agar kolom debit, kredit, dan saldo tidak terdorong keluar", async () => {
+    const panjang = "Rev UM Tgl.25-6-2026 Beli Azalia Bianco,frame,mata potong keramik,tespen,MCB; ".repeat(15).trim();
+    m.useBukuBesar.mockReturnValue({
+      data: { saldoAwal: 0, mutasi: [{ ...mutasi[0], keterangan: panjang }] },
+      isLoading: false, isError: false, error: null,
+    });
+    mount();
+    await pilihAkun("1101 - KAS BENDAHARA YAYASAN");
+    const sel = await screen.findByTitle(panjang);
+    expect(sel).toHaveClass("line-clamp-3", "whitespace-normal");
+    // tabel tidak lagi dipaksa selebar isi terpanjangnya
+    const table = sel.closest("table")!;
+    expect(table).not.toHaveClass("min-w-max");
+    // angka tidak terpecah ke dua baris
+    expect(screen.getAllByText("Rp 100000")[0].closest("td")).toHaveClass("whitespace-nowrap");
+  });
+});
+
 describe("Buku Besar: semua akun rekening", () => {
   it("menampilkan ringkasan per akun, dan mutasi rinci baru dimuat saat baris dibuka", async () => {
     mount();

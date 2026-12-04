@@ -83,7 +83,7 @@ export function JurnalNomorTombol({ nomor, tipe, onLihat }: { nomor: string; tip
     <>
       <button
         type="button"
-        className="font-medium text-primary underline-offset-2 hover:underline"
+        className="whitespace-nowrap font-medium text-primary underline-offset-2 hover:underline"
         title="Lihat detail jurnal"
         onClick={() => onLihat(nomor)}
       >

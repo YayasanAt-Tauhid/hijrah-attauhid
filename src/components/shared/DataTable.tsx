@@ -39,6 +39,8 @@ interface DataTableProps<T> {
   onSelectionChange?: (selected: T[]) => void;
   actions?: React.ReactNode;
   emptyMessage?: string;
+  /** Kelas tambahan untuk <table>, mis. "min-w-[48rem]" agar kolom teks panjang bisa membungkus. */
+  tableClassName?: string;
 }
 
 type SortDir = "asc" | "desc" | null;
@@ -47,7 +49,7 @@ export function DataTable<T extends Record<string, unknown>>({
   columns, data, searchable = true, searchPlaceholder = "Cari...",
   exportable = false, exportFilename = "data", exportColumns, exportSheetName = "Data", selectable = false,
   loading = false, pageSize = 10, onRowClick, onSelectionChange,
-  actions, emptyMessage = "Tidak ada data", searchKeys, horizontalNavigation = false,
+  actions, emptyMessage = "Tidak ada data", searchKeys, horizontalNavigation = false, tableClassName,
 }: DataTableProps<T>) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [scrollPosition, setScrollPosition] = useState(0);
@@ -180,7 +182,7 @@ export function DataTable<T extends Record<string, unknown>>({
         <Button type="button" variant="outline" size="icon" className="h-8 w-8 shrink-0" aria-label="Geser kolom ke kanan" disabled={scrollPosition >= scrollMaximum - 1} onClick={() => scrollTo(scrollPosition + (scrollRef.current?.clientWidth || 400) * 0.7)}><ChevronRight className="h-4 w-4" /></Button>
       </div>}
       <div ref={scrollRef} tabIndex={horizontalNavigation ? 0 : undefined} aria-label={horizontalNavigation ? "Tabel pendaftar, dapat digeser ke samping" : undefined} onScroll={horizontalNavigation ? (event) => setScrollPosition(event.currentTarget.scrollLeft) : undefined} className="max-w-full rounded-lg border overflow-x-auto">
-        <Table containerClassName={horizontalNavigation ? "overflow-visible" : undefined}>
+        <Table className={tableClassName} containerClassName={horizontalNavigation ? "overflow-visible" : undefined}>
           <TableHeader>
             <TableRow className="bg-muted/50">
               {selectable && (

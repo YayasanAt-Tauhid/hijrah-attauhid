@@ -219,15 +219,18 @@ export default function BukuBesar() {
   };
 
   const columns: DataTableColumn<any>[] = [
-    { key: "tanggal", label: "Tanggal", render: (v) => v ? format(new Date(v as string), "d MMM yyyy", { locale: idLocale }) : "-" },
+    { key: "tanggal", label: "Tanggal", className: "whitespace-nowrap", render: (v) => v ? format(new Date(v as string), "d MMM yyyy", { locale: idLocale }) : "-" },
     { key: "nomor", label: "No. Jurnal", render: (v, row) => (
       <span className="whitespace-nowrap"><JurnalNomorTombol nomor={v as string} tipe={row.tipe} onLihat={setLihatNomor} /></span>
     ) },
     { key: "lembaga", label: "Lembaga" },
-    { key: "keterangan", label: "Keterangan" },
-    { key: "debit", label: "Debit", render: (v) => Number(v) > 0 ? formatRupiah(Number(v)) : "-" },
-    { key: "kredit", label: "Kredit", render: (v) => Number(v) > 0 ? formatRupiah(Number(v)) : "-" },
-    { key: "saldo", label: "Saldo", render: (v) => formatRupiah(Math.round(Number(v))) },
+    { key: "keterangan", label: "Keterangan", render: (v) => (
+      // Dibungkus maks. 3 baris; teks lengkap lewat tooltip atau klik nomor jurnal.
+      <div title={String(v ?? "")} className="line-clamp-3 whitespace-normal [overflow-wrap:anywhere]">{String(v ?? "")}</div>
+    ) },
+    { key: "debit", label: "Debit", className: "whitespace-nowrap text-right", render: (v) => Number(v) > 0 ? formatRupiah(Number(v)) : "-" },
+    { key: "kredit", label: "Kredit", className: "whitespace-nowrap text-right", render: (v) => Number(v) > 0 ? formatRupiah(Number(v)) : "-" },
+    { key: "saldo", label: "Saldo", className: "whitespace-nowrap text-right", render: (v) => formatRupiah(Math.round(Number(v))) },
   ];
 
   const jenisLabel: Record<string, string> = { aset: "Aset", liabilitas: "Liabilitas", ekuitas: "Ekuitas", pendapatan: "Pendapatan", beban: "Beban" };
@@ -409,6 +412,7 @@ export default function BukuBesar() {
             <DataTable
               columns={columns}
               data={computedData}
+              tableClassName="min-w-[48rem]"
               loading={isLoading}
               pageSize={50}
               actions={
