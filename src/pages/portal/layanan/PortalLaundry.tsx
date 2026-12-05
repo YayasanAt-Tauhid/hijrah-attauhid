@@ -195,7 +195,7 @@ export default function PortalLaundry() {
           {anak.length > 1 ? (
             <AnakChips anak={anak} selectedId={anakId} onSelect={setAnakId} />
           ) : (
-            anakTerpilih && <AnakInfo nama={anakTerpilih.nama} nis={anakTerpilih.nis} kelas={anakTerpilih.kelas} />
+            anakTerpilih && <AnakInfo nama={anakTerpilih.nama} kelas={anakTerpilih.kelas} />
           )}
 
           <section aria-label="Ringkasan laundry" className="grid grid-cols-2 gap-3">

@@ -68,19 +68,16 @@ describe("AnakChips dengan kelas", () => {
 });
 
 describe("AnakInfo", () => {
-  it("menampilkan kelas bila ada", () => {
-    render(<AnakInfo nama="Ahmad Fauzi" nis="20240117" kelas="7A" />);
-    expect(screen.getByText("NIS 20240117 · Kelas 7A")).toBeInTheDocument();
-  });
-
-  it("menampilkan nama dan NIS anak tunggal", () => {
-    render(<AnakInfo nama="Ahmad Fauzi" nis="20240117" />);
+  it("menampilkan nama dan kelas tanpa NIS, seperti halaman Biaya", () => {
+    render(<AnakInfo nama="Ahmad Fauzi" kelas="7A" />);
     expect(screen.getByText("Ahmad Fauzi")).toBeInTheDocument();
-    expect(screen.getByText("NIS 20240117")).toBeInTheDocument();
+    expect(screen.getByText("Kelas 7A")).toBeInTheDocument();
+    expect(screen.queryByText(/NIS/)).not.toBeInTheDocument();
   });
 
-  it("memakai tanda hubung bila NIS kosong", () => {
-    render(<AnakInfo nama="Ahmad Fauzi" nis={null} />);
-    expect(screen.getByText("NIS -")).toBeInTheDocument();
+  it("hanya nama bila kelas kosong", () => {
+    render(<AnakInfo nama="Ahmad Fauzi" kelas={null} />);
+    expect(screen.getByText("Ahmad Fauzi")).toBeInTheDocument();
+    expect(screen.queryByText(/Kelas|NIS/)).not.toBeInTheDocument();
   });
 });

@@ -64,7 +64,7 @@ export default function PortalPresensi() {
       {anakList.length > 1 ? (
         <AnakChips anak={pilihanAnak} selectedId={effectiveSiswa} onSelect={setSelectedSiswa} />
       ) : (
-        siswaInfo && <AnakInfo nama={siswaInfo.nama} nis={siswaInfo.nis} kelas={siswaInfo.kelas} />
+        siswaInfo && <AnakInfo nama={siswaInfo.nama} kelas={siswaInfo.kelas} />
       )}
 
       {/* Ringkasan */}
