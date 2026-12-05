@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PortalTagihan from "./PortalTagihan";
 
@@ -310,6 +310,26 @@ describe("PortalTagihan kartu anak tertutup", () => {
     expect(tombol).toHaveAttribute("aria-expanded", "true");
     expect(tombol.querySelector("svg.lucide-eye-off")).not.toBeNull();
     expect(screen.getByRole("checkbox", { name: /SPP SD Januari 2027/ })).toBeInTheDocument();
+  });
+
+  it("makes the later-bills toggle stand out with an emerald frame and the number of later bills", () => {
+    render(<PortalTagihan />);
+    fireEvent.click(triggerAnak("Anak Kedua"));
+
+    const tombol = screen.getByRole("button", { name: "Biaya pendidikan berikutnya" });
+    expect(tombol.className).toMatch(/border-emerald-500/);
+    expect(tombol.className).toMatch(/bg-emerald-50/);
+    const jumlah = within(tombol).getByText(/^\d+ biaya$/);
+    expect(jumlah).toHaveAttribute("aria-hidden", "true");
+    expect(tombol.querySelector("svg.lucide-chevron-down")).not.toBeNull();
+
+    const kartu = tombol.parentElement as HTMLElement;
+    const sebelum = within(kartu).queryAllByRole("checkbox", { name: /^(Pilih|Terkunci) / }).length;
+    fireEvent.click(tombol);
+    const sesudah = within(kartu).queryAllByRole("checkbox", { name: /^(Pilih|Terkunci) / }).length;
+    expect(jumlah).toHaveTextContent(`${sesudah - sebelum} biaya`);
+    expect(sesudah - sebelum).toBeGreaterThan(0);
+    expect(tombol.querySelector("svg.lucide-chevron-down")).toHaveClass("rotate-180");
   });
 
   it("still shows how many bills are selected on a closed card", () => {
