@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createAdminClient, readEnv } from "./supabase";
+import { parseEnabledPayments } from "./midtransEnabledPayments";
 
 export interface PmbPaymentInput {
   siswa_id?: string;
@@ -39,14 +40,8 @@ export interface PmbRegistrationStatusResult {
   can_pay: boolean;
 }
 
-const DEFAULT_ENABLED_PAYMENTS = [
-  "credit_card", "bca_va", "bni_va", "bri_va", "permata_va", "other_va",
-  "gopay", "shopeepay", "other_qris", "indomaret", "alfamart",
-];
-
 function enabledPayments(): string[] {
-  const raw = readEnv("MIDTRANS_ENABLED_PAYMENTS");
-  return raw ? raw.split(",").map((s) => s.trim()).filter(Boolean) : DEFAULT_ENABLED_PAYMENTS;
+  return parseEnabledPayments(readEnv("MIDTRANS_ENABLED_PAYMENTS"));
 }
 
 function paymentRedirectUrl(baseUrl: string, snapToken: string): string {

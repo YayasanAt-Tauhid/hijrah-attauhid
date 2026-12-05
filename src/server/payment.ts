@@ -17,6 +17,7 @@ import { isUangPangkalPaymentName } from "@/lib/installment";
 import { evaluateSelfServiceOneTimeGate } from "@/lib/oneTimePrerequisiteGate";
 import { authMiddleware, requireContext } from "./auth";
 import { createAdminClient, readEnv } from "./supabase";
+import { parseEnabledPayments } from "./midtransEnabledPayments";
 import { paymentExpiry, readGatewayStatus } from "./midtransGateway";
 import { processGatewayPayment } from "./midtransSessions";
 import {
@@ -79,23 +80,10 @@ const NAMA_BULAN = [
   "Juli", "Agustus", "September", "Oktober", "November", "Desember",
 ];
 
-const DEFAULT_ENABLED_PAYMENTS = [
-  "credit_card",
-  "bca_va", "bni_va", "bri_va", "permata_va", "other_va",
-  "gopay", "shopeepay", "other_qris",
-  "indomaret", "alfamart",
-];
-
-// MIDTRANS_ENABLED_PAYMENTS: allowlist channel dipisah koma
-// (mis. "credit_card,gopay,other_qris"). Jika kosong, gunakan daftar default.
-// Pilihan metode dan fee customer tetap ditangani di Midtrans Snap; env ini hanya
-// berguna bila sekolah ingin membatasi channel yang memang tersedia di akun.
-// Catatan: channel key QRIS generik di Snap adalah "other_qris", BUKAN "qris".
+// MIDTRANS_ENABLED_PAYMENTS: allowlist channel dipisah koma; kosong = daftar
+// bawaan di ./midtransEnabledPayments (termasuk Mandiri "echannel" dan CIMB).
 function getEnabledPayments(): string[] {
-  const raw = readEnv("MIDTRANS_ENABLED_PAYMENTS");
-  if (!raw) return DEFAULT_ENABLED_PAYMENTS;
-  const list = raw.split(",").map((s) => s.trim()).filter(Boolean);
-  return list.length > 0 ? list : DEFAULT_ENABLED_PAYMENTS;
+  return parseEnabledPayments(readEnv("MIDTRANS_ENABLED_PAYMENTS"));
 }
 
 export interface SnapCallbacks {
