@@ -59,7 +59,8 @@ export function AnakChips({ anak, selectedId, onSelect }: AnakChipsProps) {
 }
 
 // Penanda anak saat akun hanya punya satu anak (tidak perlu memilih).
-export function AnakInfo({ nama, nis, kelas }: { nama: string; nis?: string | null; kelas?: string | null }) {
+export function AnakInfo({ nama, kelas }: { nama: string; kelas?: string | null }) {
+  const label = labelKelas(kelas);
   return (
     <div className="flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-sm">
       <span
@@ -68,10 +69,14 @@ export function AnakInfo({ nama, nis, kelas }: { nama: string; nis?: string | nu
       >
         {inisialNama(nama)}
       </span>
-      <div className="min-w-0">
-        <p className="break-words text-base font-bold leading-snug">{nama}</p>
-        <p className="text-xs text-muted-foreground">NIS {nis || "-"}{kelas ? ` · ${labelKelas(kelas)}` : ""}</p>
-      </div>
+      <p className="min-w-0 break-words text-base font-bold leading-normal">
+        {nama}
+        {label && (
+          <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-emerald-100 px-2.5 align-[1px] text-xs font-semibold leading-normal text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+            {label}
+          </span>
+        )}
+      </p>
     </div>
   );
 }
