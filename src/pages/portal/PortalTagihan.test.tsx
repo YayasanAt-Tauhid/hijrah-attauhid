@@ -33,7 +33,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const LIHAT_SELANJUTNYA = /^Sampai akhir tahun ajaran$/;
+const LIHAT_SELANJUTNYA = /^Biaya pendidikan berikutnya$/;
 // Kartu anak tertutup sejak awal; tes di bawah yang menguji isi kartu membukanya dulu.
 const renderTerbuka = () => {
   const hasil = render(<PortalTagihan />);
@@ -296,11 +296,11 @@ describe("PortalTagihan kartu anak tertutup", () => {
     expect(screen.queryByRole("checkbox", { name: /Pilih SPP SD November 2026/ })).not.toBeInTheDocument();
   });
 
-  it("names the later-bills toggle 'Sampai akhir tahun ajaran' with an eye icon and keeps it hidden by default", () => {
+  it("names the later-bills toggle 'Biaya pendidikan berikutnya' with an eye icon and keeps it hidden by default", () => {
     render(<PortalTagihan />);
     fireEvent.click(triggerAnak("Anak Kedua"));
 
-    const tombol = screen.getByRole("button", { name: "Sampai akhir tahun ajaran" });
+    const tombol = screen.getByRole("button", { name: "Biaya pendidikan berikutnya" });
     expect(tombol).toHaveAttribute("aria-expanded", "false");
     expect(tombol.querySelector("svg.lucide-eye")).not.toBeNull();
     expect(screen.queryByText(/Lihat biaya pendidikan/)).not.toBeInTheDocument();

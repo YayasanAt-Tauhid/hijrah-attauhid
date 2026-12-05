@@ -610,7 +610,7 @@ export default function PortalTagihan() {
                               ) : (
                                 <Eye aria-hidden="true" className="h-5 w-5 shrink-0 text-emerald-700" />
                               )}
-                              Sampai akhir tahun ajaran
+                              Biaya pendidikan berikutnya
                             </span>
                           </button>
                           {isLaterOpen && (
